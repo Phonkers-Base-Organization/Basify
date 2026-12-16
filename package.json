@@ -7,6 +7,6 @@
     "dev": "vite build --watch"
   },
   "devDependencies": {
-    "vite": "^8.0.16"
+    "vite": "^8.4.5"
   }
 }
