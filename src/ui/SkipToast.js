@@ -1,20 +1,21 @@
 import { BasifyI18n } from "../locales/index.js";
-import { LocalStorageManager } from "../services/storage.js";
-import { ArtistInfoSectionRenderer } from "./ArtistInfo.js";
+import { Settings } from "../services/settings.js";
+import { getCoverColor } from "../spotify/coverColor.js";
+import { createTrustBadge } from "./TrustBadge.js";
 
 export class SkipToastRenderer {
   static styleElementId = "basify-skip-toast-style";
   static containerClassName = "basify-skip-toast-container";
   static toastTimeouts = new WeakMap();
 
-  static async show(track) {
-    const settings = LocalStorageManager.getSettings();
+  static async show(verdict) {
+    const settings = Settings.get();
     if (!settings.popupEnabled) return;
 
     SkipToastRenderer.injectStyles();
-    const dominantColor = await track.getDominantColor();
+    const dominantColor = await getCoverColor(verdict.track.imageUrl);
     const container = SkipToastRenderer.createContainer();
-    const toast = SkipToastRenderer.createToast(track, dominantColor);
+    const toast = SkipToastRenderer.createToast(verdict, dominantColor);
     toast.dataset.createdAt = String(Date.now());
     SkipToastRenderer.removeExtraToastsBeforeAppend(container);
     container.appendChild(toast);
@@ -42,20 +43,20 @@ export class SkipToastRenderer {
     SkipToastRenderer.toastTimeouts.set(toast, timeoutId);
   }
 
-  static applySettings(settings, changedSettings = {}) {
+  static applySettings(settings, changedKeys) {
     if (!settings.popupEnabled) {
       SkipToastRenderer.clearAll();
       return;
     }
     const container = document.querySelector(`.${SkipToastRenderer.containerClassName}`);
     if (!container) return;
-    if (Object.hasOwn(changedSettings, "popupDurationMs")) {
+    if (changedKeys.has("popupDurationMs")) {
       const toasts = Array.from(container.querySelectorAll(".basify-skip-toast"));
       toasts.forEach((toast) => {
         SkipToastRenderer.scheduleToastRemoval(toast);
       });
     }
-    if (Object.hasOwn(changedSettings, "visibleToastLimit")) {
+    if (changedKeys.has("visibleToastLimit")) {
       SkipToastRenderer.removeExtraToastsBeforeAppend(container);
       SkipToastRenderer.updateToastStack(container);
     }
@@ -90,7 +91,7 @@ export class SkipToastRenderer {
     return container;
   }
 
-  static createToast(track, dominantColor) {
+  static createToast(verdict, dominantColor) {
     const toast = document.createElement("div");
     toast.className = "basify-skip-toast";
     SkipToastRenderer.applyDominantColorBackground(toast, dominantColor);
@@ -111,17 +112,17 @@ export class SkipToastRenderer {
     const trackName = document.createElement("button");
     trackName.className = "basify-skip-toast-track";
     trackName.type = "button";
-    trackName.textContent = track.name;
-    if (track.id) {
+    trackName.textContent = verdict.track.name || BasifyI18n.t("unknownTrack");
+    if (verdict.track.id) {
       trackName.addEventListener("click", (event) => {
         event.stopPropagation();
-        Spicetify.Platform.History.push(`/track/${track.id}`);
+        Spicetify.Platform.History.push(`/track/${verdict.track.id}`);
       });
     }
 
     const artistsWrapper = document.createElement("div");
     artistsWrapper.className = "basify-skip-toast-artists";
-    const skipReasons = track.getSkipReasons();
+    const skipReasons = verdict.getSkipReasons();
     skipReasons.forEach((reason) => {
       if (reason.type === "distributor") {
         artistsWrapper.appendChild(SkipToastRenderer.createDistributorReasonRow(reason.name, reason.label));
@@ -157,7 +158,7 @@ export class SkipToastRenderer {
     badgesWrapper.className = "basify-skip-toast-badges";
     const uniqueLabels = [...new Set(labels)];
     uniqueLabels.forEach((label) => {
-      const badge = ArtistInfoSectionRenderer.createTrustBadge(label, artist);
+      const badge = createTrustBadge(label, artist);
       badge.classList.add("basify-skip-toast-badge");
       badgesWrapper.appendChild(badge);
     });
@@ -173,7 +174,7 @@ export class SkipToastRenderer {
     distributor.textContent = distributorName || BasifyI18n.t("unknownDistributor");
     const badgesWrapper = document.createElement("div");
     badgesWrapper.className = "basify-skip-toast-badges";
-    const badge = ArtistInfoSectionRenderer.createTrustBadge(label);
+    const badge = createTrustBadge(label);
     badge.classList.add("basify-skip-toast-badge");
     badgesWrapper.appendChild(badge);
     row.append(distributor, badgesWrapper);
@@ -181,12 +182,12 @@ export class SkipToastRenderer {
   }
 
   static getToastDurationMs() {
-    const settings = LocalStorageManager.getSettings();
+    const settings = Settings.get();
     return Number(settings.popupDurationMs) || 10000;
   }
 
   static getVisibleToastLimit() {
-    const settings = LocalStorageManager.getSettings();
+    const settings = Settings.get();
     return Number(settings.visibleToastLimit) || 3;
   }
 

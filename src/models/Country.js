@@ -1,6 +1,8 @@
+const FLAG_HEIGHTS = [20, 24, 40, 60, 80, 120, 240];
+
 export class Country {
-  constructor(countryCode = null) {
-    this.countryCode = countryCode.toLowerCase();
+  constructor(countryCode) {
+    this.countryCode = String(countryCode).toLowerCase();
   }
 
   flagImg(useEmojiFlag = true, marginLeft = 0, height = 12, width = 16) {
@@ -17,11 +19,8 @@ export class Country {
   }
 
   static getClosestFlagHeight(height) {
-    const availableHeights = [20, 24, 40, 60, 80, 120, 240];
-    return availableHeights.reduce((closestHeight, currentHeight) => {
-      const closestDifference = Math.abs(closestHeight - height);
-      const currentDifference = Math.abs(currentHeight - height);
-      return currentDifference < closestDifference ? currentHeight : closestHeight;
-    });
+    return FLAG_HEIGHTS.reduce((closest, current) =>
+      Math.abs(current - height) < Math.abs(closest - height) ? current : closest,
+    );
   }
 }

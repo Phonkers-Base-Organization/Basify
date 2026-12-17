@@ -1,6 +1,6 @@
-import { LocalStorageManager } from "../services/storage.js";
+import { Settings } from "../services/settings.js";
 
-export const BasifyLocales = {
+const BasifyLocales = {
   en: {
     settingsTitle: "Basify Settings",
     language: "Language",
@@ -42,8 +42,13 @@ export const BasifyLocales = {
     showPlaylistRating: "Show playlist safety rating",
     showPlaylistRatingDescription: "Show a gauge and the percentage of blocked tracks in the playlist header.",
     storage: "Storage",
-    artistCacheLimit: "Cached artists limit",
-    artistCacheLimitDescription: "Maximum number of artists stored locally to reduce repeated API requests.",
+    storageLimit: "Storage limit",
+    storageLimitDescription:
+      "How much disk space saved artists, labels and playlists may use. When it is full, the data you haven't used for the longest time is deleted first.",
+    savedData: "Saved data",
+    savedDataDescription: "{used} MB of {limit} MB used. Clearing it doesn't change your settings.",
+    clearCache: "Clear cache",
+    cacheCleared: "Basify cache cleared",
     reset: "Reset",
     clearBasifyData: "Clear Basify data",
     clearBasifyDataDescription: "Reset Basify settings to default.",
@@ -67,6 +72,25 @@ export const BasifyLocales = {
     unknownTrack: "Unknown track",
     unknownArtist: "Unknown artist",
     unknownDistributor: "Unknown distributor",
+    trackBlocked: "Track blocked",
+    rating: {
+      good: "Good",
+      mild: "Mild",
+      bad: "Bad",
+      noFilters: "No filters selected",
+      noFiltersHint: "Turn on a skip filter in Basify settings.",
+      checking: "Checking tracks…",
+      unavailable: "Not available",
+      progress: "Checked {checked} of {total} tracks",
+      summary: "{blocked} of {total} tracks blocked",
+      tracks: "Tracks",
+      blockedArtists: "With blocked artists",
+      blockedDistributors: "From blocked distributors",
+      warning: "With a warning",
+      unknown: "Origin not confirmed",
+      noInfo: "Without information",
+      notChecked: "Not checked",
+    },
   },
   uk: {
     settingsTitle: "Налаштування Basify",
@@ -111,9 +135,13 @@ export const BasifyLocales = {
     showPlaylistRating: "Показувати рейтинг безпеки плейлиста",
     showPlaylistRatingDescription: "Показувати кругову шкалу та відсоток заблокованих треків у шапці плейлиста.",
     storage: "Сховище",
-    artistCacheLimit: "Ліміт кешованих артистів",
-    artistCacheLimitDescription:
-      "Максимальна кількість артистів, що зберігаються локально для зменшення повторних запитів.",
+    storageLimit: "Ліміт сховища",
+    storageLimitDescription:
+      "Скільки місця на диску можуть займати збережені артисти, лейбли та плейлисти. Коли місце закінчується, першими видаляються дані, які найдовше не використовувалися.",
+    savedData: "Збережені дані",
+    savedDataDescription: "Використано {used} МБ із {limit} МБ. Очищення не змінює ваших налаштувань.",
+    clearCache: "Очистити кеш",
+    cacheCleared: "Кеш Basify очищено",
     reset: "Скидання",
     clearBasifyData: "Очистити дані Basify",
     clearBasifyDataDescription: "Скинути налаштування Basify до стандартних.",
@@ -137,77 +165,65 @@ export const BasifyLocales = {
     unknownTrack: "Невідомий трек",
     unknownArtist: "Невідомий артист",
     unknownDistributor: "Невідомий дистрибʼютор",
+    trackBlocked: "Трек заблоковано",
+    rating: {
+      good: "Добре",
+      mild: "Помірно",
+      bad: "Погано",
+      noFilters: "Фільтри не вибрано",
+      noFiltersHint: "Увімкніть фільтр пропуску в налаштуваннях Basify.",
+      checking: "Перевірка треків…",
+      unavailable: "Недоступно",
+      progress: "Перевірено треків: {checked} з {total}",
+      summary: "Заблоковано треків: {blocked} з {total}",
+      tracks: "Треки",
+      blockedArtists: "Із заблокованими артистами",
+      blockedDistributors: "Від заблокованих дистрибʼюторів",
+      warning: "З попередженням",
+      unknown: "Походження не підтверджено",
+      noInfo: "Без інформації",
+      notChecked: "Не перевірено",
+    },
   },
 };
 
+const DEFAULT_LOCALE = "en";
+const COUNTRY_NAMES = {
+  ru: { en: "russia", uk: "росія" },
+  by: { en: "belarus", uk: "білорусь" },
+  // Parts of the United Kingdom are not countries for the browser's own list of names.
+  "gb-eng": { en: "England", uk: "Англія" },
+  "gb-nir": { en: "Northern Ireland", uk: "Північна Ірландія" },
+  "gb-sct": { en: "Scotland", uk: "Шотландія" },
+  "gb-wls": { en: "Wales", uk: "Уельс" },
+};
+const regionNames = new Map();
+
+function lookUp(dictionary, key) {
+  return key.split(".").reduce((value, part) => value?.[part], dictionary);
+}
+
 export class BasifyI18n {
-  static defaultLocale = "en";
-  static lowercaseCountryNames = {
-    ru: { en: "russia", uk: "росія" },
-    by: { en: "belarus", uk: "білорусь" },
-  };
-
-  static getSpotifyLocale() {
-    try {
-      return Spicetify?.Locale?.getLocale() || "en";
-    } catch (e) {
-      return "en";
-    }
-  }
-
-  static normalizeLocale(locale) {
-    const languageCode = String(locale || "")
-      .split("-")[0]
-      .toLowerCase();
-    return languageCode === "uk" || languageCode === "ru" ? "uk" : BasifyI18n.defaultLocale;
-  }
-
-  static getInitialLocale() {
-    return BasifyI18n.normalizeLocale(BasifyI18n.getSpotifyLocale());
-  }
-
   static getLocale() {
+    return Settings.get().locale;
+  }
+
+  // Text for a key, with placeholders such as {total} replaced by the given values.
+  static t(key, values = {}) {
+    const text =
+      lookUp(BasifyLocales[BasifyI18n.getLocale()], key) ?? lookUp(BasifyLocales[DEFAULT_LOCALE], key) ?? key;
+    return text.replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
+  }
+
+  static countryName(countryCode) {
+    const locale = BasifyI18n.getLocale();
+    const customName = COUNTRY_NAMES[countryCode.toLowerCase()]?.[locale];
+    if (customName) return customName;
     try {
-      const settings = LocalStorageManager.getSettings();
-      return BasifyLocales[settings.locale] ? settings.locale : BasifyI18n.defaultLocale;
-    } catch (e) {
-      return BasifyI18n.defaultLocale;
-    }
-  }
-
-  static getPhonkersbaseLocalePath(locale = BasifyI18n.getLocale()) {
-    return locale === "uk" ? "uk" : "en";
-  }
-
-  static t(key, locale = BasifyI18n.getLocale()) {
-    if (!key) return "";
-    const dictionary = BasifyLocales[locale] || BasifyLocales[BasifyI18n.defaultLocale];
-    return (
-      BasifyI18n.getNestedValue(dictionary, key) ??
-      BasifyI18n.getNestedValue(BasifyLocales[BasifyI18n.defaultLocale], key) ??
-      key
-    );
-  }
-
-  static getNestedValue(object, path) {
-    return String(path)
-      .split(".")
-      .reduce((currentValue, keyPart) => currentValue?.[keyPart], object);
-  }
-
-  static countryName(countryCode, locale = BasifyI18n.getLocale()) {
-    if (!countryCode) return "";
-    const normalizedCountryCode = String(countryCode).trim().toLowerCase();
-    const customCountryName =
-      BasifyI18n.lowercaseCountryNames[normalizedCountryCode]?.[locale] ??
-      BasifyI18n.lowercaseCountryNames[normalizedCountryCode]?.[BasifyI18n.defaultLocale];
-
-    if (customCountryName) return customCountryName;
-
-    try {
-      return new Intl.DisplayNames([locale], { type: "region" }).of(String(countryCode).toUpperCase());
-    } catch (error) {
-      return String(countryCode).toUpperCase();
+      if (!regionNames.has(locale)) regionNames.set(locale, new Intl.DisplayNames([locale], { type: "region" }));
+      return regionNames.get(locale).of(countryCode.toUpperCase());
+    } catch {
+      return countryCode.toUpperCase();
     }
   }
 }

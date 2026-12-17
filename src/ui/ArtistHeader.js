@@ -1,78 +1,97 @@
+import { getGrowingHeaderCss, Selectors } from "../spotify/dom.js";
 import { BasifyI18n } from "../locales/index.js";
-import { ArtistInfoSectionRenderer } from "./ArtistInfo.js";
+import { Settings } from "../services/settings.js";
+import { createCountryBadge, createPlainBadge, createTrustBadge } from "./TrustBadge.js";
+import { createElement, injectStyles } from "./styles.js";
 
-export class ArtistPageHeaderRenderer {
-  static styleElementId = "basify-artist-page-header-style";
+const SECTION_CLASS = "basify-artist-info";
+const TITLE_CLASS = "basify-artist-title";
 
-  static apply(artistHeaderElement, artist) {
-    const originalHeaderHeight = artistHeaderElement.getBoundingClientRect().height;
-    ArtistPageHeaderRenderer.injectStyles();
-    artistHeaderElement.style.setProperty("max-height", "fit-content", "important");
-    artistHeaderElement.style.setProperty("height", "fit-content", "important");
+// Countries and trust badges under the artist's name, and a link to PhonkersBase on the name itself.
+export class ArtistHeaderRenderer {
+  static resizeObserver = null;
 
-    const artistLayout = artistHeaderElement.querySelector(".main-entityHeader-imageContainerWrapper");
-    artistLayout.classList.add("basify-artist-header-wrapper");
+  // `signature` describes what should be shown, so nothing is redrawn while it stays the same.
+  static render(headerText, artist, signature) {
+    const current = headerText.querySelector(`:scope > .${SECTION_CLASS}`);
+    if (current?.dataset.signature === signature) return;
+    ArtistHeaderRenderer.injectStyles();
 
-    const artistImgElement = artistHeaderElement.querySelector(
-      ".main-entityHeader-imageContainer.main-entityHeader-imageContainerNew",
-    );
-    if (artistImgElement) artistImgElement.style.setProperty("align-self", "center", "important");
+    const section = createElement("div", SECTION_CLASS);
+    section.dataset.signature = signature;
+    const countries = createElement("div", "basify-artist-countries");
+    const { emojiFlags } = Settings.get();
+    for (const country of artist.countries) countries.appendChild(createCountryBadge(country, emojiFlags));
+    if (!artist.countries.length) countries.appendChild(createPlainBadge(BasifyI18n.t("unknownOrigin")));
 
-    const artistTextLayout = artistLayout.querySelector(".main-entityHeader-headerText");
-    artistLayout.style.setProperty("height", "fit-content", "important");
+    const badges = createElement("div", "basify-artist-badges");
+    for (const label of artist.labels) badges.appendChild(createTrustBadge(label, artist));
 
-    const artistNameElement = artistTextLayout.querySelector(".main-entityHeader-title");
-    ArtistPageHeaderRenderer.resetTitleStyles(artistTextLayout);
-    artistNameElement.querySelector("span").style.setProperty("white-space", "nowrap", "important");
-    artistNameElement.querySelector("span").style.setProperty("overflow-wrap", "normal", "important");
-    artistNameElement.querySelector("span").style.setProperty("word-break", "normal", "important");
+    const row = createElement("div", "basify-artist-info-row");
+    row.append(countries, createElement("div", "basify-artist-divider"), badges);
+    section.appendChild(row);
+    if (current) current.replaceWith(section);
+    else headerText.appendChild(section);
+    ArtistHeaderRenderer.watchWidth(section, row);
+    ArtistHeaderRenderer.linkTitle(headerText.querySelector(Selectors.pageHeaderTitle), artist);
+  }
 
-    ArtistPageHeaderRenderer.applyArtistNameLink(artistNameElement, artist);
-    if (!artistTextLayout) return;
-    const artistInfoSection = ArtistInfoSectionRenderer.createArtistInfoSection(artist);
-    artistTextLayout.querySelector(".basify-artist-info-section")?.remove();
-    artistTextLayout.appendChild(artistInfoSection);
-    if (artistTextLayout.getBoundingClientRect().height < originalHeaderHeight) {
-      artistHeaderElement.style.removeProperty("max-height");
-      artistHeaderElement.style.removeProperty("height");
+  // Everything stays on one line while it fits. Otherwise both sides become columns, and the divider moves next to
+  // the widest country.
+  static watchWidth(section, row) {
+    ArtistHeaderRenderer.resizeObserver?.disconnect();
+    ArtistHeaderRenderer.resizeObserver = new ResizeObserver(() => {
+      row.classList.remove("is-stacked");
+      row.classList.toggle("is-stacked", row.scrollWidth > section.clientWidth);
+    });
+    ArtistHeaderRenderer.resizeObserver.observe(section);
+  }
+
+  static remove() {
+    ArtistHeaderRenderer.resizeObserver?.disconnect();
+    document.querySelectorAll(`.${SECTION_CLASS}`).forEach((element) => element.remove());
+    for (const title of document.querySelectorAll(`.${TITLE_CLASS}`)) {
+      title.classList.remove(TITLE_CLASS);
+      title.removeAttribute("role");
+      title.removeAttribute("tabindex");
+      title.onclick = title.onkeydown = null;
     }
   }
 
-  static resetTitleStyles(artistHeaderElement) {
-    artistHeaderElement.style.removeProperty("font-size");
-    artistHeaderElement.style.removeProperty("line-height");
-    artistHeaderElement.style.removeProperty("white-space");
-    artistHeaderElement.style.removeProperty("overflow-wrap");
-    artistHeaderElement.style.removeProperty("word-break");
-  }
-
-  static applyArtistNameLink(titleElement, artist) {
-    if (!titleElement || !artist?.id) return;
-    const openArtistOnPhonkersbase = () => {
-      const locale = BasifyI18n.getPhonkersbaseLocalePath();
-      const searchParams = new URLSearchParams({ search: artist.id });
-      window.open(`https://www.phonkersbase.com/${locale}?${searchParams.toString()}`, "_blank", "noopener,noreferrer");
+  static linkTitle(title, artist) {
+    if (!title) return;
+    const open = () => {
+      const search = new URLSearchParams({ search: artist.id });
+      window.open(`https://www.phonkersbase.com/${BasifyI18n.getLocale()}?${search}`, "_blank", "noopener,noreferrer");
     };
-    titleElement.classList.add("basify-artist-name-link");
-    titleElement.setAttribute("role", "link");
-    titleElement.setAttribute("tabindex", "0");
-    titleElement.onclick = openArtistOnPhonkersbase;
-    titleElement.onkeydown = (event) => {
+    title.classList.add(TITLE_CLASS);
+    title.setAttribute("role", "link");
+    title.setAttribute("tabindex", "0");
+    title.onclick = open;
+    title.onkeydown = (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
-      openArtistOnPhonkersbase();
+      open();
     };
   }
 
+  // Sizes follow the header's own width, so they also work with a scaled interface or a narrow window.
   static injectStyles() {
-    if (document.getElementById(ArtistPageHeaderRenderer.styleElementId)) return;
-    const style = document.createElement("style");
-    style.id = ArtistPageHeaderRenderer.styleElementId;
-    style.textContent = `
-      .basify-artist-name-link { display: inline-block !important; width: fit-content !important; max-width: 100% !important; cursor: pointer; color: transparent !important; -webkit-text-fill-color: transparent; background-image: radial-gradient( ellipse at center, var(--spice-button, #1ed760) 0%, color-mix( in srgb, var(--spice-button, #1ed760) 95%, transparent ) 30%, color-mix( in srgb, var(--spice-button, #1ed760) 70%, transparent ) 52%, color-mix( in srgb, var(--spice-button, #1ed760) 35%, transparent ) 72%, transparent 100% ), linear-gradient( var(--spice-text, #ffffff), var(--spice-text, #ffffff) ); background-repeat: no-repeat; background-position: center center; background-size: 0% 0%, 100% 100%; background-clip: text; -webkit-background-clip: text; text-shadow: 0 0 0 transparent; transition: background-size 0.42s cubic-bezier(0.4, 0, 1, 1), text-shadow 0.42s ease; }
-      .basify-artist-name-link * { color: inherit !important; -webkit-text-fill-color: inherit !important; cursor: pointer; }
-      .basify-artist-name-link:hover { background-size: 220% 500%, 100% 100%; text-shadow: 0 0 8px color-mix( in srgb, var(--spice-button, #1ed760) 32%, transparent ), 0 0 18px color-mix( in srgb, var(--spice-button, #1ed760) 16%, transparent ); transition: background-size 0.75s cubic-bezier(0.16, 1, 0.3, 1), text-shadow 0.75s cubic-bezier(0.16, 1, 0.3, 1); }
-    `;
-    document.head.appendChild(style);
+    injectStyles(
+      "basify-artist-header-style",
+      `
+      ${getGrowingHeaderCss(`.${SECTION_CLASS}`)}
+      .${SECTION_CLASS} { container: basify-artist / inline-size; width: 100%; margin: 6px 0; --basify-badge-size: 14px; }
+      .basify-artist-info-row { --basify-badge-size: clamp(12px, 2.4cqi, 16px); display: flex; align-items: stretch; gap: 12px; }
+      .basify-artist-countries, .basify-artist-badges { display: flex; align-items: center; gap: 6px 8px; }
+      .basify-artist-divider { width: 1px; min-height: 24px; background: rgba(255, 255, 255, 0.35); }
+      .basify-artist-info-row:not(.is-stacked) > * { flex: 0 0 auto; flex-wrap: nowrap; }
+      .is-stacked > :is(.basify-artist-countries, .basify-artist-badges) { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; }
+      .${TITLE_CLASS} { flex-shrink: 0 !important; width: fit-content; max-width: 100%; cursor: pointer; color: transparent !important; -webkit-text-fill-color: transparent; background-image: radial-gradient(ellipse at center, var(--spice-button, #1ed760) 0%, color-mix(in srgb, var(--spice-button, #1ed760) 95%, transparent) 30%, color-mix(in srgb, var(--spice-button, #1ed760) 70%, transparent) 52%, color-mix(in srgb, var(--spice-button, #1ed760) 35%, transparent) 72%, transparent 100%), linear-gradient(var(--spice-text, #ffffff), var(--spice-text, #ffffff)); background-repeat: no-repeat; background-position: center center; background-size: 0% 0%, 100% 100%; background-clip: text; -webkit-background-clip: text; transition: background-size 0.42s cubic-bezier(0.4, 0, 1, 1); }
+      .${TITLE_CLASS} * { color: inherit !important; -webkit-text-fill-color: inherit !important; cursor: pointer; }
+      .${TITLE_CLASS}:is(:hover, :focus-visible) { background-size: 220% 500%, 100% 100%; transition: background-size 0.75s cubic-bezier(0.16, 1, 0.3, 1); }
+      @media (prefers-reduced-motion: reduce) { .${TITLE_CLASS} { transition: none !important; } }
+    `,
+    );
   }
 }

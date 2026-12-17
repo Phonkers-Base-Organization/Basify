@@ -55,3 +55,15 @@ export function getPageHeaderText() {
   const text = document.querySelector(`${Selectors.mainView} ${Selectors.pageHeader} ${Selectors.pageHeaderText}`);
   return text?.querySelector(Selectors.pageHeaderTitle) ? text : null;
 }
+
+// Spotify gives page headers a fixed height. This turns Spotify's own height into a minimum, so a header can grow when
+// something is added to it. Headers with a cover or avatar are "normal", artist banners are taller.
+export function getGrowingHeaderCss(addedElementSelector) {
+  const header = `${Selectors.pageHeader}:has(${addedElementSelector})`;
+  const text = Selectors.pageHeaderText;
+  return `
+    ${header} { height: auto !important; min-height: 40vh !important; max-height: none !important; padding-top: 24px !important; }
+    ${header}.main-entityHeader-containerNormal { min-height: max(min(30vh, var(--fluid-height, 0px)), var(--min-fluid-height, 186px)) !important; }
+    ${header} :is(${text}, :has(> ${text}), :has(> * > ${text})) { height: auto !important; max-height: none !important; }
+  `;
+}

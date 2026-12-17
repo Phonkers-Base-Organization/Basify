@@ -1,11 +1,7 @@
 import { BasifyI18n } from "../locales/index.js";
-import { LocalStorageManager } from "../services/storage.js";
-import { SkipToastRenderer } from "./SkipToast.js";
-import { NowPlayingRuntimeState } from "../state/runtimeState.js";
-import { NowPlayingThemeOverlayRenderer } from "./ThemeOverlay.js";
-import { refreshCurrentArtistPage, skipTrackIfNeeded, renderNowPlayingTrack } from "../index.js";
+import { Database } from "../services/database.js";
+import { Settings, STORAGE_LIMITS_MB } from "../services/settings.js";
 import { settingsSvg, phonkersbaseLogoSvg } from "../constants/icons.js";
-import { PlaylistViewRenderer } from "./PlaylistView.js";
 
 const React = Spicetify.React;
 
@@ -44,13 +40,13 @@ export class SettingsMenu {
     });
   }
 
-  static updateLocalizedTitles(locale = BasifyI18n.getLocale()) {
-    SettingsMenu.updateButtonTitle(locale);
-    SettingsMenu.updateModalTitle(locale);
+  static updateLocalizedTitles() {
+    SettingsMenu.updateButtonTitle();
+    SettingsMenu.updateModalTitle();
   }
 
-  static updateButtonTitle(locale = BasifyI18n.getLocale()) {
-    const title = BasifyI18n.t("settingsTitle", locale);
+  static updateButtonTitle() {
+    const title = BasifyI18n.t("settingsTitle");
     if (!SettingsMenu.button) return;
     SettingsMenu.button.label = title;
     SettingsMenu.button.element?.setAttribute("aria-label", title);
@@ -59,8 +55,8 @@ export class SettingsMenu {
     SettingsMenu.button.tippy?.setProps?.({ content: title });
   }
 
-  static updateModalTitle(locale = BasifyI18n.getLocale()) {
-    const title = BasifyI18n.t("settingsTitle", locale);
+  static updateModalTitle() {
+    const title = BasifyI18n.t("settingsTitle");
     requestAnimationFrame(() => {
       const settingsRoot = document.querySelector(".basify-settings-react-root");
       if (!settingsRoot) return;
@@ -91,87 +87,15 @@ export class SettingsMenu {
     ReactDOM.render(React.createElement(SettingsMenu.Component), container);
   }
 
-  static async applyRuntimeSettings(settings, changedSettings = {}) {
-    const emojiFlagsChanged = Object.hasOwn(changedSettings, "emojiFlags");
-    const localeChanged = Object.hasOwn(changedSettings, "locale");
-    SkipToastRenderer.applySettings(settings, changedSettings);
-
-    if (localeChanged) {
-      SettingsMenu.updateLocalizedTitles(settings.locale);
-      PlaylistViewRenderer.updateRatingCard();
-    }
-
-    const track = NowPlayingRuntimeState.track;
-    const nowPlayingSettingsChanged =
-      Object.hasOwn(changedSettings, "formatNowPlayingBar") ||
-      Object.hasOwn(changedSettings, "formatNowPlayingArtistName") ||
-      Object.hasOwn(changedSettings, "showNowPlayingArtistStatusShape") ||
-      Object.hasOwn(changedSettings, "showNowPlayingArtistFlags") ||
-      emojiFlagsChanged;
-
-    if (nowPlayingSettingsChanged) {
-      const artistSpans = NowPlayingRuntimeState.artistSpans;
-      if (track && artistSpans) {
-        renderNowPlayingTrack(track, artistSpans);
-      } else if (!settings.formatNowPlayingBar) {
-        NowPlayingThemeOverlayRenderer.clear();
-      } else if (track) {
-        NowPlayingThemeOverlayRenderer.applyFromTrack(track);
-      }
-    }
-
-    if (emojiFlagsChanged || localeChanged) {
-      refreshCurrentArtistPage().catch((error) => {
-        console.warn("Basify failed to refresh artist page:", error);
-      });
-    }
-
-    const skipSettingsChanged =
-      Object.hasOwn(changedSettings, "skipEnabled") ||
-      Object.hasOwn(changedSettings, "skipBlockedArtists") ||
-      Object.hasOwn(changedSettings, "skipWarningArtists") ||
-      Object.hasOwn(changedSettings, "skipUnknownArtists");
-
-    const playlistDisplaySettingsChanged =
-      localeChanged ||
-      Object.hasOwn(changedSettings, "formatNowPlayingArtistName") ||
-      Object.hasOwn(changedSettings, "showNowPlayingArtistStatusShape") ||
-      skipSettingsChanged;
-
-    if (playlistDisplaySettingsChanged) {
-      PlaylistViewRenderer.rescanRows();
-    }
-
-    if (skipSettingsChanged) {
-      PlaylistViewRenderer.recalculateRating();
-    }
-
-    if (skipSettingsChanged && track) {
-      skipTrackIfNeeded(track);
-    }
-  }
-
   static Component() {
     const React = Spicetify.React;
-    const [settings, setSettings] = React.useState(() => LocalStorageManager.getSettings());
-    const t = (key) => BasifyI18n.t(key, settings.locale);
-
-    const saveSettings = async (newSettings) => {
-      const updatedSettings = { ...settings, ...newSettings };
-      setSettings(updatedSettings);
-      await LocalStorageManager.updateSettings(newSettings);
-      SettingsMenu.applyRuntimeSettings(updatedSettings, newSettings).catch((error) => {
-        console.error("Basify failed to apply runtime settings:", error);
-      });
-    };
-
-    const resetSettings = async () => {
-      const defaultSettings = await LocalStorageManager.resetSettings();
-      setSettings(defaultSettings);
-      SettingsMenu.applyRuntimeSettings(defaultSettings, defaultSettings).catch((error) => {
-        console.error("Basify failed to apply runtime settings after reset:", error);
-      });
-      Spicetify.showNotification(BasifyI18n.t("settingsResetNotification", defaultSettings.locale));
+    const [settings, setSettings] = React.useState(() => Settings.get());
+    const { t } = BasifyI18n;
+    React.useEffect(() => Settings.changed.on((updatedSettings) => setSettings(updatedSettings)), []);
+    const saveSettings = (changes) => Settings.update(changes);
+    const resetSettings = () => {
+      Settings.reset();
+      Spicetify.showNotification(t("settingsResetNotification"));
     };
 
     const skipStatusSwitchesEnabled =
@@ -297,14 +221,14 @@ export class SettingsMenu {
         onChange: (value) => saveSettings({ showPlaylistRating: value }),
       }),
       React.createElement(SettingsMenu.SectionTitle, { title: t("storage") }),
-      React.createElement(SettingsMenu.NumberRow, {
-        label: t("artistCacheLimit"),
-        description: t("artistCacheLimitDescription"),
-        value: settings.artistCacheLimit,
-        min: 1,
-        max: 1000,
-        onChange: (value) => saveSettings({ artistCacheLimit: value }),
+      React.createElement(SettingsMenu.SelectRow, {
+        label: t("storageLimit"),
+        description: t("storageLimitDescription"),
+        value: settings.storageLimitMb,
+        options: STORAGE_LIMITS_MB.map((limit) => ({ value: limit, label: `${limit} MB` })),
+        onChange: (value) => saveSettings({ storageLimitMb: Number(value) }),
       }),
+      React.createElement(SettingsMenu.CacheRow, {}),
       React.createElement(SettingsMenu.SectionTitle, { title: t("reset") }),
       React.createElement(SettingsMenu.ButtonRow, {
         label: t("clearBasifyData"),
@@ -423,6 +347,28 @@ export class SettingsMenu {
     );
   }
 
+  static CacheRow() {
+    const React = Spicetify.React;
+    const { t } = BasifyI18n;
+    const [usage, setUsage] = React.useState(null);
+    const refresh = () => Database.getUsageBytes().then((bytes) => setUsage((bytes / 1024 / 1024).toFixed(1)));
+    React.useEffect(() => {
+      refresh();
+      const timer = setInterval(refresh, 3000);
+      return () => clearInterval(timer);
+    }, []);
+    return React.createElement(SettingsMenu.ButtonRow, {
+      label: t("savedData"),
+      description: t("savedDataDescription", { used: usage ?? "…", limit: Settings.get().storageLimitMb }),
+      buttonText: t("clearCache"),
+      onClick: async () => {
+        await Database.clear();
+        await refresh();
+        Spicetify.showNotification(t("cacheCleared"));
+      },
+    });
+  }
+
   static ButtonRow({ label, description, buttonText, onClick }) {
     return Spicetify.React.createElement(
       "div",
@@ -456,7 +402,7 @@ export class SettingsMenu {
   }
 
   static InfoSection({ locale }) {
-    const phonkersbaseLocale = BasifyI18n.getPhonkersbaseLocalePath(locale);
+    const phonkersbaseLocale = BasifyI18n.getLocale();
     const phonkersbaseUrl = `https://www.phonkersbase.com/${phonkersbaseLocale}`;
     const githubUrl = "https://github.com/I2oman";
 
@@ -469,7 +415,7 @@ export class SettingsMenu {
         Spicetify.React.createElement(
           "span",
           { className: "basify-settings-info-powered-label" },
-          BasifyI18n.t("poweredBy", locale),
+          BasifyI18n.t("poweredBy"),
         ),
         Spicetify.React.createElement("span", {
           className: "basify-settings-info-logo",
@@ -481,7 +427,7 @@ export class SettingsMenu {
       Spicetify.React.createElement(
         "div",
         { className: "basify-settings-info-line" },
-        BasifyI18n.t("allInformationTakenFrom", locale),
+        BasifyI18n.t("allInformationTakenFrom"),
         " ",
         Spicetify.React.createElement(
           "a",
@@ -496,7 +442,7 @@ export class SettingsMenu {
       Spicetify.React.createElement(
         "div",
         { className: "basify-settings-info-line" },
-        BasifyI18n.t("createdBy", locale),
+        BasifyI18n.t("createdBy"),
         " ",
         Spicetify.React.createElement(
           "a",
