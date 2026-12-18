@@ -73,6 +73,20 @@ const BasifyLocales = {
     unknownArtist: "Unknown artist",
     unknownDistributor: "Unknown distributor",
     trackBlocked: "Track blocked",
+    tracksSkipped: "Tracks skipped: {count}",
+    nothingToPlay: "Nothing to play",
+    nothingToPlayDescription: "Every track here is blocked by your skip filters.",
+    updated: "Basify was updated",
+    updatedDescription: "Some of your settings may have been corrupted or reset, so please double-check them.",
+    openSettings: "Open settings",
+    close: "Close",
+    popupMode: "Popup style",
+    popupModeDescription:
+      "Grouped merges long runs of skips into one list. Stack shows every popup. Summary always uses one list.",
+    popupModes: { grouped: "Grouped", stack: "Stack", summary: "Summary" },
+    popupsPerRun: "Popups per skip run",
+    popupsPerRunDescription:
+      "When more tracks than this are skipped in a row, their popups merge into one list. Can't be higher than the visible popup limit.",
     rating: {
       good: "Good",
       mild: "Mild",
@@ -166,6 +180,20 @@ const BasifyLocales = {
     unknownArtist: "Невідомий артист",
     unknownDistributor: "Невідомий дистрибʼютор",
     trackBlocked: "Трек заблоковано",
+    tracksSkipped: "Пропущено треків: {count}",
+    nothingToPlay: "Немає що відтворити",
+    nothingToPlayDescription: "Усі треки тут заблоковані вашими фільтрами пропуску.",
+    updated: "Basify оновлено",
+    updatedDescription: "Деякі ваші налаштування могли пошкодитися або скинутися, тому перевірте їх, будь ласка.",
+    openSettings: "Відкрити налаштування",
+    close: "Закрити",
+    popupMode: "Стиль сповіщень",
+    popupModeDescription:
+      "«Групи» обʼєднують довгі серії пропусків в один список. «Стос» показує кожне сповіщення. «Підсумок» завжди використовує один список.",
+    popupModes: { grouped: "Групи", stack: "Стос", summary: "Підсумок" },
+    popupsPerRun: "Сповіщень за серію пропусків",
+    popupsPerRunDescription:
+      "Якщо поспіль пропущено більше треків, їхні сповіщення обʼєднуються в один список. Не може перевищувати ліміт видимих сповіщень.",
     rating: {
       good: "Добре",
       mild: "Помірно",

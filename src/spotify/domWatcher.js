@@ -1,3 +1,5 @@
+import { runAfter } from "../utils/async.js";
+
 // One observer for the whole page. Spotify recreates panels, bars and rows at any time, so every handler simply
 // checks what is on screen and adds what is missing. Handlers must do nothing when everything is already in place.
 export class DomWatcher {
@@ -35,6 +37,6 @@ export class DomWatcher {
     };
     // Animation frames stop while the window is hidden, so a timer makes sure the work still happens.
     requestAnimationFrame(run);
-    setTimeout(run, 250);
+    runAfter(250, run);
   }
 }

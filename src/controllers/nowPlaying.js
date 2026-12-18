@@ -12,6 +12,7 @@ import { Emitter } from "../utils/emitter.js";
 
 // Follows the playing track. Deciding about it never waits for anything on the page.
 export class NowPlaying {
+  static started = new Emitter();
   static judged = new Emitter();
   static track = null;
   static verdict = null;
@@ -32,6 +33,7 @@ export class NowPlaying {
   static async update() {
     const track = SpotifyPlayer.getCurrentTrack();
     NowPlaying.track = track;
+    if (track) NowPlaying.started.emit(track);
     NowPlaying.judge();
     if (!track) return;
     await TrackAnalyzer.load([track], {

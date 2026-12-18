@@ -20,6 +20,8 @@ export function toTrack(item) {
     // Local files have no Spotify album, so there is no label to check.
     albumUri: albumUri?.startsWith("spotify:album:") ? albumUri : null,
     imageUrl: toImageUrl(item),
+    // Recommendations that Spotify adds after the chosen artist, album or playlist ends.
+    isAutoplay: item.provider === "autoplay",
     artists: (item.artists || [])
       .filter((artist) => artist.uri?.startsWith("spotify:artist:"))
       .map((artist) => ({ id: artist.uri.split(":")[2], name: artist.name || null })),
@@ -36,12 +38,29 @@ export class SpotifyPlayer {
     return Spicetify.Player.data?.item?.uri === uri;
   }
 
-  static isPlayingHere() {
+  static getContextUri() {
+    return Spicetify.Player.data?.context?.uri || null;
+  }
+
+  // False only while another device is playing through Spotify Connect.
+  static isThisDevice() {
     const device = Spicetify.Platform.ConnectAPI?.state?.activeDevice;
-    return Boolean(device?.isLocal && Spicetify.Player.isPlaying());
+    return !device || Boolean(device.isLocal);
+  }
+
+  static isPlayingHere() {
+    return SpotifyPlayer.isThisDevice() && Spicetify.Player.isPlaying();
   }
 
   static next() {
     Spicetify.Player.next();
+  }
+
+  static pause() {
+    Spicetify.Player.pause();
+  }
+
+  static resume() {
+    if (!Spicetify.Player.isPlaying()) Spicetify.Player.play();
   }
 }

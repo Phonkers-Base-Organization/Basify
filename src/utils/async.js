@@ -1,5 +1,40 @@
+const WORKER_CODE = "onmessage = ({ data: [id, ms] }) => setTimeout(() => postMessage(id), ms);";
+const callbacks = new Map();
+let worker = null;
+let nextId = 0;
+
+function getWorker() {
+  if (worker) return worker;
+  worker = new Worker(URL.createObjectURL(new Blob([WORKER_CODE], { type: "text/javascript" })));
+  worker.onmessage = ({ data: id }) => runCallback(id);
+  worker.onerror = () => {
+    worker = { postMessage: ([id, ms]) => setTimeout(runCallback, ms, id) };
+    for (const id of callbacks.keys()) runCallback(id);
+  };
+  return worker;
+}
+
+function runCallback(id) {
+  const callback = callbacks.get(id);
+  callbacks.delete(id);
+  callback?.();
+}
+
+// Like setTimeout, but stays exact while Spotify's window is hidden, where normal timers only run once per second.
+// Returns a function that cancels it.
+export function runAfter(ms, callback) {
+  const id = (nextId += 1);
+  callbacks.set(id, callback);
+  try {
+    getWorker().postMessage([id, ms]);
+  } catch {
+    setTimeout(runCallback, ms, id);
+  }
+  return () => callbacks.delete(id);
+}
+
 export function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => runAfter(ms, resolve));
 }
 
 export function withTimeout(promise, timeoutMs, name = "Operation") {

@@ -1,5 +1,6 @@
 import { ArtistPage } from "./controllers/artistPage.js";
 import { NowPlaying } from "./controllers/nowPlaying.js";
+import { PlayGuard } from "./controllers/playGuard.js";
 import { PlaylistRating } from "./controllers/playlistRating.js";
 import { Skipping } from "./controllers/skipping.js";
 import { TrackRows } from "./controllers/trackRows.js";
@@ -10,6 +11,7 @@ import { DistributorList } from "./services/distributors.js";
 import { Settings } from "./services/settings.js";
 import { Diagnostics } from "./spotify/diagnostics.js";
 import { DomWatcher } from "./spotify/domWatcher.js";
+import { Popups } from "./ui/Popups.js";
 import { SettingsMenu } from "./ui/SettingsMenu.js";
 import { sleep } from "./utils/async.js";
 
@@ -46,13 +48,16 @@ async function main() {
     if (changedKeys.has("storageLimitMb")) Database.enforceLimit();
   });
 
-  start("Skipping", Skipping.start);
+  start("Popups", Popups.start);
   start("Playing track", NowPlaying.start);
+  start("Skipping", Skipping.start);
+  start("Play buttons", PlayGuard.start);
   start("Track rows", TrackRows.start);
   start("Artist page", ArtistPage.start);
   start("Playlist rating", PlaylistRating.start);
   start("Settings button", SettingsMenu.registerButton);
   start("Page updates", DomWatcher.start);
+  if (Settings.updateNotice) start("Update notice", () => Popups.showUpdateNotice(SettingsMenu.open));
 }
 
 main();
