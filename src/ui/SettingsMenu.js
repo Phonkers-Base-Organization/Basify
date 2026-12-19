@@ -1,494 +1,263 @@
+import { phonkersbaseLogoSvg, settingsSvg } from "../constants/icons.js";
 import { BasifyI18n } from "../locales/index.js";
 import { Database } from "../services/database.js";
-import { Settings, STORAGE_LIMITS_MB } from "../services/settings.js";
-import { settingsSvg, phonkersbaseLogoSvg } from "../constants/icons.js";
+import { MAX_VISIBLE_POPUPS, POPUP_MODES, Settings, STORAGE_LIMITS_MB } from "../services/settings.js";
+import { Diagnostics } from "../spotify/diagnostics.js";
+import { Button, NumberInput, SegmentedControl, Toggle } from "./controls.js";
+import { createElement, injectStyles } from "./styles.js";
 
-const React = Spicetify.React;
+const USAGE_REFRESH_MS = 3000;
+const { t } = BasifyI18n;
+const h = (...args) => Spicetify.React.createElement(...args);
 
 export class SettingsMenu {
   static button = null;
-  static styleElementId = "basify-settings-style";
-
-  static icons = {
-    settings: settingsSvg,
-    phonkersbaseLogoSvg: phonkersbaseLogoSvg,
-  };
 
   static registerButton() {
     if (SettingsMenu.button) return;
     SettingsMenu.injectStyles();
-    SettingsMenu.button = new Spicetify.Topbar.Button(
-      BasifyI18n.t("settingsTitle"),
-      SettingsMenu.icons.settings,
-      SettingsMenu.open,
-      false,
-      false,
-    );
-    SettingsMenu.applyTopbarButtonClass();
-  }
-
-  static applyTopbarButtonClass() {
-    requestAnimationFrame(() => {
-      const buttonElement = SettingsMenu.button?.element;
-      if (!buttonElement) return;
-      buttonElement.classList.add("basify-topbar-settings-button-wrapper");
-      const innerButton = buttonElement.matches("button, [role='button']")
-        ? buttonElement
-        : buttonElement.querySelector("button, [role='button']");
-      if (!innerButton) return;
-      innerButton.classList.add("basify-topbar-settings-button");
+    // The last argument places the button in the right-hand group, beside "What's New".
+    SettingsMenu.button = new Spicetify.Topbar.Button(t("settingsTitle"), settingsSvg, SettingsMenu.open, false, true);
+    SettingsMenu.button.element.classList.add("basify-topbar-button");
+    Settings.changed.on((_, changedKeys) => {
+      if (changedKeys.has("locale")) SettingsMenu.updateTitles();
     });
   }
 
-  static updateLocalizedTitles() {
-    SettingsMenu.updateButtonTitle();
-    SettingsMenu.updateModalTitle();
-  }
-
-  static updateButtonTitle() {
-    const title = BasifyI18n.t("settingsTitle");
-    if (!SettingsMenu.button) return;
+  static updateTitles() {
+    const title = t("settingsTitle");
     SettingsMenu.button.label = title;
-    SettingsMenu.button.element?.setAttribute("aria-label", title);
-    SettingsMenu.button.element?.setAttribute("title", title);
-    SettingsMenu.button.tippy?.setContent?.(title);
-    SettingsMenu.button.tippy?.setProps?.({ content: title });
-  }
-
-  static updateModalTitle() {
-    const title = BasifyI18n.t("settingsTitle");
-    requestAnimationFrame(() => {
-      const settingsRoot = document.querySelector(".basify-settings-react-root");
-      if (!settingsRoot) return;
-      const modal =
-        settingsRoot.closest('[role="dialog"]') ||
-        settingsRoot.closest('[class*="Modal"]') ||
-        document.querySelector('[role="dialog"]');
-      if (!modal) return;
-      const titleElement = Array.from(modal.querySelectorAll('h1, [class*="Title"], [class*="title"]')).find(
-        (element) => !settingsRoot.contains(element),
-      );
-      if (!titleElement) return;
-      titleElement.textContent = title;
-    });
+    const root = document.querySelector(".basify-settings");
+    const heading = root?.closest('[role="dialog"], generic-modal')?.querySelector("h1");
+    if (heading) heading.textContent = title;
   }
 
   static open() {
-    const container = document.createElement("div");
-    container.className = "basify-settings-react-root";
-    Spicetify.PopupModal.display({
-      title: BasifyI18n.t("settingsTitle"),
-      content: container,
-      isLarge: true,
-    });
-
-    const React = Spicetify.React;
-    const ReactDOM = Spicetify.ReactDOM;
-    ReactDOM.render(React.createElement(SettingsMenu.Component), container);
-  }
-
-  static Component() {
-    const React = Spicetify.React;
-    const [settings, setSettings] = React.useState(() => Settings.get());
-    const { t } = BasifyI18n;
-    React.useEffect(() => Settings.changed.on((updatedSettings) => setSettings(updatedSettings)), []);
-    const saveSettings = (changes) => Settings.update(changes);
-    const resetSettings = () => {
-      Settings.reset();
-      Spicetify.showNotification(t("settingsResetNotification"));
-    };
-
-    const skipStatusSwitchesEnabled =
-      settings.skipBlockedArtists || settings.skipWarningArtists || settings.skipUnknownArtists;
-
-    const skipMainSwitchEnabled = settings.skipEnabled && skipStatusSwitchesEnabled;
-    const skipSubSwitchesDisabled = !settings.skipEnabled && skipStatusSwitchesEnabled;
-    const popupSubSettingsDisabled = !settings.popupEnabled;
-
-    return React.createElement(
-      "div",
-      { className: "basify-settings-menu" },
-      React.createElement(SettingsMenu.SectionTitle, { title: t("language") }),
-      React.createElement(SettingsMenu.SelectRow, {
-        label: t("locale"),
-        description: t("localeDescription"),
-        value: settings.locale,
-        options: [
-          { value: "en", label: "English" },
-          { value: "uk", label: "Українська" },
-        ],
-        onChange: (value) => saveSettings({ locale: value }),
-      }),
-      React.createElement(SettingsMenu.SectionTitle, { title: t("skipping") }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("skipTracks"),
-        description: t("skipTracksDescription"),
-        value: skipMainSwitchEnabled,
-        disabled: !skipStatusSwitchesEnabled,
-        onChange: (value) => saveSettings({ skipEnabled: value }),
-      }),
-      React.createElement(SettingsMenu.SubSectionTitle, {
-        title: t("skipStatusFilter"),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("blocked"),
-        description: t("blockedDescription"),
-        value: settings.skipBlockedArtists,
-        disabled: skipSubSwitchesDisabled,
-        onChange: (value) => saveSettings({ skipBlockedArtists: value }),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("warning"),
-        description: t("warningDescription"),
-        value: settings.skipWarningArtists,
-        disabled: skipSubSwitchesDisabled,
-        onChange: (value) => saveSettings({ skipWarningArtists: value }),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("unknown"),
-        description: t("unknownDescription"),
-        value: settings.skipUnknownArtists,
-        disabled: skipSubSwitchesDisabled,
-        onChange: (value) => saveSettings({ skipUnknownArtists: value }),
-      }),
-      React.createElement(SettingsMenu.SectionTitle, { title: t("popup") }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("showSkipPopup"),
-        description: t("showSkipPopupDescription"),
-        value: settings.popupEnabled,
-        onChange: (value) => saveSettings({ popupEnabled: value }),
-      }),
-      React.createElement(SettingsMenu.NumberRow, {
-        label: t("popupDuration"),
-        description: t("popupDurationDescription"),
-        value: settings.popupDurationMs / 1000,
-        min: 1,
-        max: 60,
-        step: 0.5,
-        disabled: popupSubSettingsDisabled,
-        onChange: (value) => saveSettings({ popupDurationMs: value * 1000 }),
-      }),
-      React.createElement(SettingsMenu.NumberRow, {
-        label: t("visiblePopupLimit"),
-        description: t("visiblePopupLimitDescription"),
-        value: settings.visibleToastLimit,
-        min: 1,
-        max: 10,
-        disabled: popupSubSettingsDisabled,
-        onChange: (value) => saveSettings({ visibleToastLimit: value }),
-      }),
-      React.createElement(SettingsMenu.SectionTitle, { title: t("flags") }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("useEmojiFlags"),
-        description: t("useEmojiFlagsDescription"),
-        value: settings.emojiFlags,
-        onChange: (value) => saveSettings({ emojiFlags: value }),
-      }),
-      React.createElement(SettingsMenu.SectionTitle, {
-        title: t("nowPlaying"),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("highlightNowPlayingBar"),
-        description: t("highlightNowPlayingBarDescription"),
-        value: settings.formatNowPlayingBar,
-        onChange: (value) => saveSettings({ formatNowPlayingBar: value }),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("formatArtistNames"),
-        description: t("formatArtistNamesDescription"),
-        value: settings.formatNowPlayingArtistName,
-        onChange: (value) => saveSettings({ formatNowPlayingArtistName: value }),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("showStatusShapes"),
-        description: t("showStatusShapesDescription"),
-        value: settings.showNowPlayingArtistStatusShape,
-        onChange: (value) => saveSettings({ showNowPlayingArtistStatusShape: value }),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("showArtistFlags"),
-        description: t("showArtistFlagsDescription"),
-        value: settings.showNowPlayingArtistFlags,
-        onChange: (value) => saveSettings({ showNowPlayingArtistFlags: value }),
-      }),
-      React.createElement(SettingsMenu.SectionTitle, {
-        title: t("playlistRating"),
-      }),
-      React.createElement(SettingsMenu.ToggleRow, {
-        label: t("showPlaylistRating"),
-        description: t("showPlaylistRatingDescription"),
-        value: settings.showPlaylistRating,
-        onChange: (value) => saveSettings({ showPlaylistRating: value }),
-      }),
-      React.createElement(SettingsMenu.SectionTitle, { title: t("storage") }),
-      React.createElement(SettingsMenu.SelectRow, {
-        label: t("storageLimit"),
-        description: t("storageLimitDescription"),
-        value: settings.storageLimitMb,
-        options: STORAGE_LIMITS_MB.map((limit) => ({ value: limit, label: `${limit} MB` })),
-        onChange: (value) => saveSettings({ storageLimitMb: Number(value) }),
-      }),
-      React.createElement(SettingsMenu.CacheRow, {}),
-      React.createElement(SettingsMenu.SectionTitle, { title: t("reset") }),
-      React.createElement(SettingsMenu.ButtonRow, {
-        label: t("clearBasifyData"),
-        description: t("clearBasifyDataDescription"),
-        buttonText: t("resetButton"),
-        onClick: resetSettings,
-      }),
-      React.createElement(SettingsMenu.InfoSection, {
-        locale: settings.locale,
-      }),
-    );
-  }
-
-  static SectionTitle({ title }) {
-    return Spicetify.React.createElement("h2", { className: "basify-settings-section-title" }, title);
-  }
-
-  static SubSectionTitle({ title }) {
-    return Spicetify.React.createElement("div", { className: "basify-settings-subsection-title" }, title);
-  }
-
-  static ToggleRow({ label, description, value, disabled = false, onChange }) {
-    const Toggle = Spicetify.ReactComponent.Toggle;
-    return Spicetify.React.createElement(
-      "div",
-      { className: `basify-settings-row${disabled ? " is-disabled" : ""}` },
-      Spicetify.React.createElement(SettingsMenu.RowText, {
-        label,
-        description,
-      }),
-      Spicetify.React.createElement(Toggle, {
-        value,
-        checked: value,
-        isChecked: value,
-        disabled,
-        isDisabled: disabled,
-        onSelected: () => {
-          if (disabled) return;
-          onChange(!value);
-        },
-      }),
-    );
-  }
-
-  static SelectRow({ label, description, value, options, onChange }) {
-    return Spicetify.React.createElement(
-      "div",
-      { className: "basify-settings-row" },
-      Spicetify.React.createElement(SettingsMenu.RowText, {
-        label,
-        description,
-      }),
-      Spicetify.React.createElement(
-        "select",
-        {
-          className: "basify-settings-select",
-          value,
-          onChange: (event) => onChange(event.target.value),
-        },
-        options.map((option) =>
-          Spicetify.React.createElement("option", { key: option.value, value: option.value }, option.label),
-        ),
-      ),
-    );
-  }
-
-  static NumberRow({ label, description, value, min, max, step = 1, disabled = false, onChange }) {
-    const [inputValue, setInputValue] = Spicetify.React.useState(String(value));
-    Spicetify.React.useEffect(() => {
-      setInputValue(String(value));
-    }, [value]);
-
-    const saveValue = () => {
-      if (disabled) return;
-      const numberValue = Number(inputValue);
-      if (!Number.isFinite(numberValue)) {
-        setInputValue(String(value));
-        return;
-      }
-      const clampedValue = Math.min(max, Math.max(min, numberValue));
-      setInputValue(String(clampedValue));
-      onChange(clampedValue);
-    };
-
-    return Spicetify.React.createElement(
-      "div",
-      { className: `basify-settings-row${disabled ? " is-disabled" : ""}` },
-      Spicetify.React.createElement(SettingsMenu.RowText, {
-        label,
-        description,
-      }),
-      Spicetify.React.createElement("input", {
-        className: "basify-settings-number",
-        type: "number",
-        min,
-        max,
-        step,
-        value: inputValue,
-        disabled,
-        onChange: (event) => {
-          if (disabled) return;
-          setInputValue(event.target.value);
-        },
-        onBlur: saveValue,
-        onKeyDown: (event) => {
-          if (disabled) return;
-          if (event.key === "Enter") {
-            event.currentTarget.blur();
-          }
-          if (event.key === "Escape") {
-            setInputValue(String(value));
-            event.currentTarget.blur();
-          }
-        },
-      }),
-    );
-  }
-
-  static CacheRow() {
-    const React = Spicetify.React;
-    const { t } = BasifyI18n;
-    const [usage, setUsage] = React.useState(null);
-    const refresh = () => Database.getUsageBytes().then((bytes) => setUsage((bytes / 1024 / 1024).toFixed(1)));
-    React.useEffect(() => {
-      refresh();
-      const timer = setInterval(refresh, 3000);
-      return () => clearInterval(timer);
-    }, []);
-    return React.createElement(SettingsMenu.ButtonRow, {
-      label: t("savedData"),
-      description: t("savedDataDescription", { used: usage ?? "…", limit: Settings.get().storageLimitMb }),
-      buttonText: t("clearCache"),
-      onClick: async () => {
-        await Database.clear();
-        await refresh();
-        Spicetify.showNotification(t("cacheCleared"));
-      },
-    });
-  }
-
-  static ButtonRow({ label, description, buttonText, onClick }) {
-    return Spicetify.React.createElement(
-      "div",
-      { className: "basify-settings-row" },
-      Spicetify.React.createElement(SettingsMenu.RowText, {
-        label,
-        description,
-      }),
-      Spicetify.React.createElement(
-        "button",
-        {
-          className:
-            "Button-sc-qlcn5g-0 Button-small-buttonSecondary-useBrowserDefaultFocusStyle basify-settings-button",
-          type: "button",
-          onClick,
-        },
-        buttonText,
-      ),
-    );
-  }
-
-  static RowText({ label, description }) {
-    return Spicetify.React.createElement(
-      "div",
-      { className: "basify-settings-text-wrapper" },
-      Spicetify.React.createElement("div", { className: "basify-settings-label" }, label),
-      description
-        ? Spicetify.React.createElement("div", { className: "basify-settings-description" }, description)
-        : null,
-    );
-  }
-
-  static InfoSection({ locale }) {
-    const phonkersbaseLocale = BasifyI18n.getLocale();
-    const phonkersbaseUrl = `https://www.phonkersbase.com/${phonkersbaseLocale}`;
-    const githubUrl = "https://github.com/I2oman";
-
-    return Spicetify.React.createElement(
-      "div",
-      { className: "basify-settings-info-section" },
-      Spicetify.React.createElement(
-        "div",
-        { className: "basify-settings-info-powered" },
-        Spicetify.React.createElement(
-          "span",
-          { className: "basify-settings-info-powered-label" },
-          BasifyI18n.t("poweredBy"),
-        ),
-        Spicetify.React.createElement("span", {
-          className: "basify-settings-info-logo",
-          dangerouslySetInnerHTML: {
-            __html: SettingsMenu.icons.phonkersbaseLogoSvg,
-          },
-        }),
-      ),
-      Spicetify.React.createElement(
-        "div",
-        { className: "basify-settings-info-line" },
-        BasifyI18n.t("allInformationTakenFrom"),
-        " ",
-        Spicetify.React.createElement(
-          "a",
-          {
-            href: phonkersbaseUrl,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          },
-          "phonkersbase.com",
-        ),
-      ),
-      Spicetify.React.createElement(
-        "div",
-        { className: "basify-settings-info-line" },
-        BasifyI18n.t("createdBy"),
-        " ",
-        Spicetify.React.createElement(
-          "a",
-          { href: githubUrl, target: "_blank", rel: "noopener noreferrer" },
-          "github.com/I2oman",
-        ),
-      ),
-    );
+    const container = createElement("div", "basify-settings");
+    Spicetify.PopupModal.display({ title: t("settingsTitle"), content: container, isLarge: true });
+    Spicetify.ReactDOM.render(h(SettingsPage), container);
   }
 
   static injectStyles() {
-    if (document.getElementById(SettingsMenu.styleElementId)) return;
-    const style = document.createElement("style");
-    style.id = SettingsMenu.styleElementId;
-    style.textContent = `
-      .basify-settings-react-root { min-width: 460px; }
-      .basify-settings-menu { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 18px; }
-      .basify-settings-section-title { margin: 18px 0 4px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); color: var(--spice-text); font-size: 20px; font-weight: 700; }
-      .basify-settings-subsection-title { margin-top: 6px; color: var(--spice-subtext); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-      .basify-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 42px; }
+    injectStyles(
+      "basify-settings-style",
+      `
+      .basify-settings { display: flex; flex-direction: column; gap: 20px; padding-bottom: 8px; color: #ffffff; font-size: 14px; }
+      .basify-settings h2 { margin: 0 0 8px; color: #ffffff; font-size: 16px; font-weight: 600; }
+      .basify-settings-card { overflow: hidden; border-radius: 12px; background: #242424; }
+      .basify-settings-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; }
+      .basify-settings-row + .basify-settings-row { border-top: 1px solid #333333; }
       .basify-settings-row.is-disabled { opacity: 0.45; }
-      .basify-settings-row.is-disabled [role="switch"], .basify-settings-row.is-disabled button { pointer-events: none; filter: grayscale(1); }
-      .basify-settings-text-wrapper { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-      .basify-settings-label { color: var(--spice-text); font-size: 14px; font-weight: 600; }
-      .basify-settings-description { color: var(--spice-subtext); font-size: 12px; line-height: 1.35; }
-      .basify-settings-number { width: 80px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 6px; background: var(--spice-main); color: var(--spice-text); font-size: 14px; font-weight: 600; }
-      .basify-settings-select { min-width: 130px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 6px; background: var(--spice-main); color: var(--spice-text); font-size: 14px; font-weight: 600; cursor: pointer; }
-      .basify-settings-button { min-width: 90px; height: 40px; border-radius: 999px; border: 0; padding: 0 18px; background: var(--spice-button); color: var(--spice-main); font-weight: 700; cursor: pointer; }
-      .basify-settings-info-section { margin-top: 4px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.18); }
-      .basify-settings-info-powered { display: flex; align-items: center; gap: 8px; min-height: 26px; }
-      .basify-settings-info-powered-label { color: var(--spice-text); font-size: 13px; font-weight: 700; }
-      .basify-settings-info-logo { display: inline-flex; align-items: center; height: 26px; }
-      .basify-settings-info-logo svg { width: 100px; height: auto; display: block; }
-      .basify-settings-info-line { margin-top: 5px; color: var(--spice-subtext); font-size: 12px; line-height: 1.35; }
-      .basify-settings-info-line a { color: var(--spice-button); text-decoration: none; }
-      .basify-settings-info-line a:hover { text-decoration: underline; }
-      
-      .basify-topbar-settings-button-wrapper {--basify-settings-button-bg: var(--background-elevated-base); --basify-settings-button-icon: var(--spice-subtext); }
-      .basify-topbar-settings-button-wrapper:hover {--basify-settings-button-bg: var(--background-elevated-highlight); --basify-settings-button-icon: var(--spice-text); }
-
-      .basify-topbar-settings-button svg, .basify-topbar-settings-icon { width: 48px !important; height: 48px !important; display: block !important; margin: 0 !important; flex: 0 0 auto !important; }
-      .basify-topbar-settings-button-wrapper { margin-left: 12px !important; }
-
-      .basify-topbar-settings-icon rect,
-      .basify-topbar-settings-icon path { transition: fill 0.18s ease; }
-    `;
-    document.head.appendChild(style);
+      .basify-settings-text { flex: 1 1 220px; min-width: 0; }
+      .basify-settings-label { font-weight: 500; line-height: 1.35; }
+      .basify-settings-description { margin-top: 2px; color: #b3b3b3; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+      .basify-settings-part { display: flex; align-items: center; gap: 8px; }
+      .basify-settings-part::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #1ed760; }
+      .basify-settings-part.is-broken::before { background: #ff4d4d; }
+      .basify-settings-info { display: flex; flex-direction: column; gap: 4px; color: #b3b3b3; font-size: 13px; }
+      .basify-settings-info > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .basify-settings-info svg { width: 100px; height: auto; }
+      .basify-settings-info a { color: #ffffff; }
+      .basify-topbar-button button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+      .basify-topbar-button svg { display: block; width: 32px !important; height: 32px !important; margin: 0 !important; --basify-settings-button-bg: transparent; --basify-settings-button-icon: var(--spice-subtext, #b3b3b3); }
+      .basify-topbar-button button:hover svg { --basify-settings-button-icon: var(--spice-text, #ffffff); }
+      .basify-topbar-button button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+    `,
+    );
   }
+}
+
+function Row({ label, description, disabled, children }) {
+  return h(
+    "div",
+    { className: `basify-settings-row${disabled ? " is-disabled" : ""}` },
+    h(
+      "div",
+      { className: "basify-settings-text" },
+      h("div", { className: "basify-settings-label" }, label),
+      description && h("div", { className: "basify-settings-description" }, description),
+    ),
+    children,
+  );
+}
+
+function Section({ title, children }) {
+  return h("section", null, h("h2", null, title), h("div", { className: "basify-settings-card" }, children));
+}
+
+function CacheRow({ limitMb }) {
+  const { useEffect, useState } = Spicetify.React;
+  const [usedMb, setUsedMb] = useState("…");
+  const refresh = async () => setUsedMb(((await Database.getUsageBytes()) / 1024 / 1024).toFixed(1));
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, USAGE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const clear = async () => {
+    await Database.clear();
+    await refresh();
+    Spicetify.showNotification(t("cacheCleared"));
+  };
+  return h(
+    Row,
+    { label: t("savedData"), description: t("savedDataDescription", { used: usedMb, limit: limitMb }) },
+    h(Button, { onClick: clear }, t("clearCache")),
+  );
+}
+
+function DiagnosticsSection() {
+  const { useEffect, useState } = Spicetify.React;
+  const [parts, setParts] = useState(() => Diagnostics.list());
+  useEffect(() => Diagnostics.changed.on(() => setParts(Diagnostics.list())), []);
+  return h(
+    Section,
+    { title: t("diagnostics") },
+    parts.map(({ part, ok, detail }) =>
+      h(Row, {
+        key: part,
+        label: h("div", { className: `basify-settings-part${ok ? "" : " is-broken"}` }, BasifyI18n.partName(part)),
+        description: ok ? null : `${t("notWorking")}: ${detail}`,
+      }),
+    ),
+  );
+}
+
+function InfoSection() {
+  const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  return h(
+    "div",
+    { className: "basify-settings-info" },
+    h("div", null, t("poweredBy"), h("span", { dangerouslySetInnerHTML: { __html: phonkersbaseLogoSvg } })),
+    h(
+      "div",
+      null,
+      t("allInformationTakenFrom"),
+      link(`https://www.phonkersbase.com/${BasifyI18n.getLocale()}`, "phonkersbase.com"),
+    ),
+    h("div", null, t("createdBy"), link("https://github.com/I2oman", "github.com/I2oman")),
+  );
+}
+
+function SettingsPage() {
+  const { useEffect, useState } = Spicetify.React;
+  const [settings, setSettings] = useState(() => Settings.get());
+  useEffect(() => Settings.changed.on(setSettings), []);
+
+  const toggle = (key, textKey, disabled = false) =>
+    h(
+      Row,
+      { key, label: t(textKey), description: t(`${textKey}Description`), disabled },
+      h(Toggle, {
+        label: t(textKey),
+        value: settings[key],
+        disabled,
+        onChange: (value) => Settings.update({ [key]: value }),
+      }),
+    );
+  const number = (key, textKey, { factor = 1, disabled, ...limits }) =>
+    h(
+      Row,
+      { key, label: t(textKey), description: t(`${textKey}Description`), disabled },
+      h(NumberInput, {
+        label: t(textKey),
+        value: settings[key] / factor,
+        disabled,
+        ...limits,
+        onChange: (value) => Settings.update({ [key]: value * factor }),
+      }),
+    );
+  const choice = (key, textKey, options, disabled = false) =>
+    h(
+      Row,
+      { key, label: t(textKey), description: t(`${textKey}Description`), disabled },
+      h(SegmentedControl, {
+        label: t(textKey),
+        value: settings[key],
+        options,
+        disabled,
+        onChange: (value) => Settings.update({ [key]: value }),
+      }),
+    );
+  const withoutPopups = !settings.popupEnabled;
+
+  return h(
+    Spicetify.React.Fragment,
+    null,
+    h(
+      Section,
+      { title: t("language") },
+      choice("locale", "locale", [
+        { value: "en", label: "English" },
+        { value: "uk", label: "Українська" },
+      ]),
+    ),
+    h(Section, { title: t("skipping") }, toggle("skipEnabled", "skipTracks")),
+    h(
+      Section,
+      { title: t("skipStatusFilter") },
+      toggle("skipBlockedArtists", "blocked"),
+      toggle("skipWarningArtists", "warning"),
+      toggle("skipUnknownArtists", "unknown"),
+    ),
+    h(
+      Section,
+      { title: t("popup") },
+      toggle("popupEnabled", "showSkipPopup"),
+      choice(
+        "popupMode",
+        "popupMode",
+        POPUP_MODES.map((mode) => ({ value: mode, label: t(`popupModes.${mode}`) })),
+        withoutPopups,
+      ),
+      number("popupDurationMs", "popupDuration", { factor: 1000, min: 1, max: 60, step: 0.5, disabled: withoutPopups }),
+      number("visibleToastLimit", "visiblePopupLimit", { min: 1, max: MAX_VISIBLE_POPUPS, disabled: withoutPopups }),
+      number("popupsPerRun", "popupsPerRun", {
+        min: 1,
+        max: settings.visibleToastLimit,
+        disabled: withoutPopups || settings.popupMode !== "grouped",
+      }),
+    ),
+    h(
+      Section,
+      { title: t("nowPlaying") },
+      toggle("formatNowPlayingBar", "highlightNowPlayingBar"),
+      toggle("showSidebarGlow", "showSidebarGlow"),
+    ),
+    h(
+      Section,
+      { title: t("artistNames") },
+      toggle("formatNowPlayingArtistName", "formatArtistNames"),
+      toggle("showNowPlayingArtistStatusShape", "showStatusShapes"),
+      toggle("showNowPlayingArtistFlags", "showArtistFlags"),
+      toggle("emojiFlags", "useEmojiFlags"),
+    ),
+    h(Section, { title: t("playlistRating") }, toggle("showPlaylistRating", "showPlaylistRating")),
+    h(
+      Section,
+      { title: t("storage") },
+      choice(
+        "storageLimitMb",
+        "storageLimit",
+        STORAGE_LIMITS_MB.map((limit) => ({ value: limit, label: t("megabytes", { amount: limit }) })),
+      ),
+      h(CacheRow, { limitMb: settings.storageLimitMb }),
+      h(
+        Row,
+        { label: t("resetSettings"), description: t("resetSettingsDescription") },
+        h(
+          Button,
+          {
+            onClick: () => {
+              Settings.reset();
+              Spicetify.showNotification(t("settingsResetNotification"));
+            },
+          },
+          t("resetButton"),
+        ),
+      ),
+    ),
+    h(DiagnosticsSection),
+    h(InfoSection),
+  );
 }

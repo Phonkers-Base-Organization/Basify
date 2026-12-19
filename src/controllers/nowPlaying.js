@@ -8,6 +8,7 @@ import { DomWatcher } from "../spotify/domWatcher.js";
 import { SpotifyPlayer } from "../spotify/player.js";
 import { ArtistNameRenderer } from "../ui/ArtistName.js";
 import { NowPlayingBarTheme } from "../ui/NowPlayingBarTheme.js";
+import { SidebarGlow } from "../ui/SidebarGlow.js";
 import { Emitter } from "../utils/emitter.js";
 
 // Follows the playing track. Deciding about it never waits for anything on the page.
@@ -65,6 +66,7 @@ export class NowPlaying {
     const theme = verdict?.getTheme();
     const isCertain = verdict?.complete || theme === "blocked";
     NowPlayingBarTheme.apply(settings.formatNowPlayingBar && isCertain ? theme : null);
+    SidebarGlow.apply(settings.showSidebarGlow && isCertain ? theme : null);
     NowPlaying.renderNames();
   }
 

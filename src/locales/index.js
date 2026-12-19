@@ -24,23 +24,23 @@ const BasifyLocales = {
     popupDurationDescription: "How long each skip popup stays visible, in seconds.",
     visiblePopupLimit: "Visible popup limit",
     visiblePopupLimitDescription: "Maximum number of skip popups visible at once.",
-    flags: "Flags",
     useEmojiFlags: "Use emoji flags",
     useEmojiFlagsDescription: "Display country flags as emojis instead of flat rectangular icons.",
-    nowPlaying: "Now Playing Bar",
+    nowPlaying: "Playing track",
     highlightNowPlayingBar: "Highlight now playing bar",
     highlightNowPlayingBarDescription:
       "Change the now playing bar background based on the current track's trust level, using all artists and the distributor.",
-    formatArtistNames: "Format artist names",
-    formatArtistNamesDescription: "Color artist names in the now playing bar based on their trust level.",
+    formatArtistNames: "Color artist names",
+    formatArtistNamesDescription:
+      "Color artist names by trust level in the playing bar, the right sidebar and track lists.",
     showStatusShapes: "Show status shapes",
     showStatusShapesDescription:
-      "Show a small status shape next to each artist name in the now playing bar: blocked square, warning triangle, approved circle, etc.",
+      "Show a small shape next to each artist: a square for blocked, a triangle for warnings, a circle for approved, and so on.",
     showArtistFlags: "Show artist flags",
-    showArtistFlagsDescription: "Show country flags next to artist names in the now playing bar.",
+    showArtistFlagsDescription: "Show country flags next to artist names in the playing bar and the right sidebar.",
     playlistRating: "Playlist Safety",
     showPlaylistRating: "Show playlist safety rating",
-    showPlaylistRatingDescription: "Show a gauge and the percentage of blocked tracks in the playlist header.",
+    showPlaylistRatingDescription: "Show how many tracks of a playlist are not blocked by your skip filters.",
     storage: "Storage",
     storageLimit: "Storage limit",
     storageLimitDescription:
@@ -49,10 +49,15 @@ const BasifyLocales = {
     savedDataDescription: "{used} MB of {limit} MB used. Clearing it doesn't change your settings.",
     clearCache: "Clear cache",
     cacheCleared: "Basify cache cleared",
-    reset: "Reset",
-    clearBasifyData: "Clear Basify data",
-    clearBasifyDataDescription: "Reset Basify settings to default.",
     resetButton: "Reset",
+    artistNames: "Artist names",
+    showSidebarGlow: "Right sidebar glow",
+    showSidebarGlowDescription: "Show a thin glow in the track's trust color along the edges of the right sidebar.",
+    megabytes: "{amount} MB",
+    resetSettings: "Reset settings",
+    resetSettingsDescription: "Return all settings except the language to their defaults. Saved data stays.",
+    diagnostics: "Diagnostics",
+    notWorking: "Not working",
     settingsResetNotification: "Basify settings have been reset",
     poweredBy: "Powered by",
     allInformationTakenFrom: "All information is taken from the database at:",
@@ -129,25 +134,24 @@ const BasifyLocales = {
     popupDurationDescription: "Скільки секунд кожне сповіщення про пропуск залишається видимим.",
     visiblePopupLimit: "Ліміт видимих сповіщень",
     visiblePopupLimitDescription: "Максимальна кількість сповіщень про пропуск, видимих одночасно.",
-    flags: "Прапори",
     useEmojiFlags: "Використовувати емодзі-прапори",
     useEmojiFlagsDescription: "Показувати прапори країн як емодзі замість пласких прямокутних іконок.",
-    nowPlaying: "Панель поточного треку",
+    nowPlaying: "Поточний трек",
     highlightNowPlayingBar: "Підсвічувати панель поточного треку",
     highlightNowPlayingBarDescription:
       "Змінювати фон панелі поточного треку відповідно до рівня довіри треку, враховуючи всіх артистів і дистрибʼютора.",
-    formatArtistNames: "Форматувати імена артистів",
+    formatArtistNames: "Забарвлювати імена артистів",
     formatArtistNamesDescription:
-      "Забарвлювати імена артистів на панелі поточного треку відповідно до їхнього рівня довіри.",
+      "Забарвлювати імена артистів за рівнем довіри на панелі відтворення, у правій бічній панелі та в списках треків.",
     showStatusShapes: "Показувати позначки статусу",
     showStatusShapesDescription:
-      "Показувати маленьку позначку статусу біля імені кожного артиста на панелі поточного треку: квадрат для заблокованих, трикутник для попереджень, коло для схвалених тощо.",
+      "Показувати маленьку позначку біля кожного артиста: квадрат для заблокованих, трикутник для попереджень, коло для схвалених тощо.",
     showArtistFlags: "Показувати прапори артистів",
     showArtistFlagsDescription:
-      "Показувати прапори країн походження артистів біля їхніх імен на панелі поточного треку.",
+      "Показувати прапори країн біля імен артистів на панелі відтворення та в правій бічній панелі.",
     playlistRating: "Безпека плейлиста",
     showPlaylistRating: "Показувати рейтинг безпеки плейлиста",
-    showPlaylistRatingDescription: "Показувати кругову шкалу та відсоток заблокованих треків у шапці плейлиста.",
+    showPlaylistRatingDescription: "Показувати, яка частка треків плейлиста не заблокована вашими фільтрами пропуску.",
     storage: "Сховище",
     storageLimit: "Ліміт сховища",
     storageLimitDescription:
@@ -156,10 +160,37 @@ const BasifyLocales = {
     savedDataDescription: "Використано {used} МБ із {limit} МБ. Очищення не змінює ваших налаштувань.",
     clearCache: "Очистити кеш",
     cacheCleared: "Кеш Basify очищено",
-    reset: "Скидання",
-    clearBasifyData: "Очистити дані Basify",
-    clearBasifyDataDescription: "Скинути налаштування Basify до стандартних.",
     resetButton: "Скинути",
+    artistNames: "Імена артистів",
+    showSidebarGlow: "Світіння правої бічної панелі",
+    showSidebarGlowDescription:
+      "Показувати тонке світіння кольору рівня довіри треку вздовж країв правої бічної панелі.",
+    megabytes: "{amount} МБ",
+    resetSettings: "Скинути налаштування",
+    resetSettingsDescription: "Повернути всі налаштування, крім мови, до стандартних. Збережені дані залишаться.",
+    diagnostics: "Діагностика",
+    notWorking: "Не працює",
+    parts: {
+      "Saved data": "Збережені дані",
+      "PhonkersBase connection": "Зʼєднання з PhonkersBase",
+      "Distributor list": "Список дистрибʼюторів",
+      "Full artist list": "Повний список артистів",
+      "Album labels (bulk)": "Лейбли альбомів (групою)",
+      "Album labels (one by one)": "Лейбли альбомів (по одному)",
+      "Track details": "Дані про треки",
+      "Track rows": "Рядки треків",
+      "Artist page": "Сторінка артиста",
+      "Playlist rating": "Рейтинг плейлиста",
+      Popups: "Спливаючі сповіщення",
+      "Playing track": "Поточний трек",
+      Skipping: "Пропуск треків",
+      "Play buttons": "Кнопки відтворення",
+      "Settings button": "Кнопка налаштувань",
+      "Page updates": "Оновлення сторінок",
+      "Update notice": "Повідомлення про оновлення",
+      "Removing tracks from the play queue": "Видалення треків із черги",
+      "Checking play commands": "Перевірка команд відтворення",
+    },
     settingsResetNotification: "Налаштування Basify скинуто",
     poweredBy: "За підтримки",
     allInformationTakenFrom: "Усю інформацію взято з бази даних:",
@@ -241,6 +272,11 @@ export class BasifyI18n {
     const text =
       lookUp(BasifyLocales[BasifyI18n.getLocale()], key) ?? lookUp(BasifyLocales[DEFAULT_LOCALE], key) ?? key;
     return text.replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
+  }
+
+  // Names of the parts in Diagnostics are English in the code and in the log.
+  static partName(part) {
+    return BasifyLocales[BasifyI18n.getLocale()].parts?.[part] ?? part;
   }
 
   static countryName(countryCode) {
