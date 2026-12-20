@@ -16,10 +16,12 @@ Basify can be configured from its settings menu to:
 - Skip tracks released by blocked distributors.
 - Skip artists marked with a warning trust label.
 - Skip artists with unconfirmed country of origin.
-- Show a popup explaining why a track was skipped.
-- Add trust/status indicators next to artist names in the Now Playing bar.
-- Add country flags next to artist names in the Now Playing bar.
-- Change the Now Playing bar background based on the current track’s trust level.
+- Remove such tracks from the play queue before they start, and stop when everything in an artist or playlist is blocked.
+- Show a popup explaining why a track was skipped, and merge long runs of skips into one list.
+- Add trust/status indicators next to artist names in the Now Playing bar, the right sidebar, and track lists.
+- Add country flags next to artist names in the Now Playing bar and the right sidebar.
+- Color the Now Playing bar and the edges of the right sidebar based on the current track’s trust level.
+- Show how safe a playlist is, from 0 to 100%.
 - Add country and trust information to Spotify artist pages.
 - Use English or Ukrainian interface text.
 
@@ -195,11 +197,12 @@ Available settings include:
 - **Language** — choose English or Ukrainian.
 - **Skip tracks** — enable or disable automatic skipping.
 - **Skip filters** — choose whether to skip blocked, warning, or unknown artists.
-- **Popup** — show or hide skip popups, change popup duration, and control how many popups can be visible at once.
-- **Flags** — choose flag display style.
-- **Now Playing Bar** — enable or disable background highlighting, artist name colouring, status shapes, and artist flags.
-- **Storage** — change how many artists are stored locally.
-- **Reset** — restore Basify settings to default.
+- **Popup** — show or hide skip popups, choose their style (grouped, stack, or summary), change their duration, and control how many can be visible at once and per run of skips.
+- **Playing track** — enable or disable the Now Playing bar background and the glow of the right sidebar.
+- **Artist names** — enable or disable colors, status shapes, and flags, and choose the flag style.
+- **Playlist rating** — show or hide the safety rating on playlist pages.
+- **Storage** — choose how much disk space saved data may use (25, 50, 100, or 250 MB), clear it, or reset the settings.
+- **Diagnostics** — see which parts of Basify work and what is wrong with the others.
 
 ## Trust labels
 
@@ -226,7 +229,22 @@ If you found an artist that should be reviewed, added, or corrected in the Phonk
 
 Basify only skips when Spotify is playing on the current device. This prevents the extension from controlling playback on another device when Spotify Connect is active.
 
-Basify depends on Spotify and Spicetify internal APIs. Spotify updates can sometimes break Spicetify extensions; see the update instructions above if Basify stops loading.
+Basify depends on Spotify and Spicetify internal APIs. Spotify updates can sometimes break Spicetify extensions; see the update instructions above if Basify stops loading. If only a part of Basify stops working, open **Diagnostics** in its settings.
+
+## Development
+
+```bash
+npm install
+npm run build
+```
+
+The build is saved as `Basify.js` and copied into the Spicetify `Extensions` folder. Run `spicetify apply` to load it.
+
+After a Spotify update, check whether Spotify still has everything Basify relies on:
+
+```bash
+npm run check:spotify
+```
 
 ## Credits
 

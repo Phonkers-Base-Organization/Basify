@@ -718,7 +718,7 @@
 				const records = new Map(ids.map((id) => [id, Artist.notFoundRecord(id, updatedAt)]));
 				for (const item of items) if (records.has(item.spotifyId)) records.set(item.spotifyId, Artist.recordFromApi(item, updatedAt));
 				ArtistStore.save([...records.values()]);
-			}).catch(() => {}).finally(() => ids.forEach((id) => ArtistStore.inFlight.delete(id)));
+			}, () => {}).finally(() => ids.forEach((id) => ArtistStore.inFlight.delete(id)));
 			ids.forEach((id) => ArtistStore.inFlight.set(id, {
 				job,
 				done
@@ -957,7 +957,6 @@
 			trackSkipped: "Track skipped",
 			unknownTrack: "Unknown track",
 			unknownArtist: "Unknown artist",
-			unknownDistributor: "Unknown distributor",
 			trackBlocked: "Track blocked",
 			tracksSkipped: "Tracks skipped: {count}",
 			nothingToPlay: "Nothing to play",
@@ -1085,7 +1084,6 @@
 			trackSkipped: "Трек пропущено",
 			unknownTrack: "Невідомий трек",
 			unknownArtist: "Невідомий артист",
-			unknownDistributor: "Невідомий дистрибʼютор",
 			trackBlocked: "Трек заблоковано",
 			tracksSkipped: "Пропущено треків: {count}",
 			nothingToPlay: "Немає що відтворити",

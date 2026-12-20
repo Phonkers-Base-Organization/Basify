@@ -90,16 +90,18 @@ export class ArtistStore {
   static requestBatch(ids, priority) {
     const job = PhonkersbaseApi.fetchArtists(ids, priority);
     const done = job.promise
-      .then(({ items }) => {
-        const updatedAt = Date.now();
-        const records = new Map(ids.map((id) => [id, Artist.notFoundRecord(id, updatedAt)]));
-        for (const item of items) {
-          if (records.has(item.spotifyId)) records.set(item.spotifyId, Artist.recordFromApi(item, updatedAt));
-        }
-        ArtistStore.save([...records.values()]);
-      })
-      // A failed request saves nothing, so these artists are requested again next time.
-      .catch(() => {})
+      .then(
+        ({ items }) => {
+          const updatedAt = Date.now();
+          const records = new Map(ids.map((id) => [id, Artist.notFoundRecord(id, updatedAt)]));
+          for (const item of items) {
+            if (records.has(item.spotifyId)) records.set(item.spotifyId, Artist.recordFromApi(item, updatedAt));
+          }
+          ArtistStore.save([...records.values()]);
+        },
+        // A failed request is already reported and saves nothing, so these artists are requested again next time.
+        () => {},
+      )
       .finally(() => ids.forEach((id) => ArtistStore.inFlight.delete(id)));
     ids.forEach((id) => ArtistStore.inFlight.set(id, { job, done }));
     return done;

@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { defineConfig, createLogger } from "vite";
+import { getSpicetifyDir } from "./scripts/spicetifyDir.js";
 
 const FILE_NAME = "Basify.js";
 
@@ -12,13 +12,6 @@ customLogger.warn = (msg, options) => {
   if (msg.includes("build.outDir must not be the same directory")) return;
   loggerWarn(msg, options);
 };
-
-// Finds the Spicetify config folder on any machine. Set SPICETIFY_CONFIG to override it.
-function getSpicetifyDir() {
-  if (process.env.SPICETIFY_CONFIG) return resolve(process.env.SPICETIFY_CONFIG);
-  if (process.platform === "win32" && process.env.APPDATA) return join(process.env.APPDATA, "spicetify");
-  return join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "spicetify");
-}
 
 // Copies the finished build into Spicetify's Extensions folder. Skipped when Spicetify isn't installed.
 function copyToSpicetify() {

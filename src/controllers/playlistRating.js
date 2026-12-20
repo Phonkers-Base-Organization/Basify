@@ -44,6 +44,7 @@ export class PlaylistRating {
     PlaylistRating.render();
     try {
       const contents = fetchPlaylistTracks(playlistId);
+      // An error is handled below, where the contents are awaited.
       contents.catch(() => {});
       playlist.flags = await PlaylistStore.load(playlistId);
       if (PlaylistRating.playlist !== playlist) return;
