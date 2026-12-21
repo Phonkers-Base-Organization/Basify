@@ -284,15 +284,18 @@ export class Popups {
     clearTimeout(popup.timer);
     Popups.popups = Popups.popups.filter((other) => other !== popup);
     popup.onClose?.();
+    const removeElement = () => {
+      popup.element.remove();
+      // A closed popup sends no "pointerleave", so the others would stay forever.
+      if (Popups.isHovered && !Popups.container.matches(":hover")) Popups.setHovered(false);
+    };
+    if (!isAnimated) {
+      // Done right away, because the space left on screen is measured after this.
+      removeElement();
+      return;
+    }
     popup.element.classList.remove("is-visible");
-    setTimeout(
-      () => {
-        popup.element.remove();
-        // A closed popup sends no "pointerleave", so the others would stay forever.
-        if (Popups.isHovered && !Popups.container.matches(":hover")) Popups.setHovered(false);
-      },
-      isAnimated ? REMOVE_MS : 0,
-    );
+    setTimeout(removeElement, REMOVE_MS);
   }
 
   static applySettings(settings, changedKeys) {

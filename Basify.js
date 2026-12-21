@@ -2542,11 +2542,16 @@
 			clearTimeout(popup.timer);
 			Popups.popups = Popups.popups.filter((other) => other !== popup);
 			popup.onClose?.();
-			popup.element.classList.remove("is-visible");
-			setTimeout(() => {
+			const removeElement = () => {
 				popup.element.remove();
 				if (Popups.isHovered && !Popups.container.matches(":hover")) Popups.setHovered(false);
-			}, isAnimated ? REMOVE_MS : 0);
+			};
+			if (!isAnimated) {
+				removeElement();
+				return;
+			}
+			popup.element.classList.remove("is-visible");
+			setTimeout(removeElement, REMOVE_MS);
 		}
 		static applySettings(settings, changedKeys) {
 			if (changedKeys.has("popupEnabled") && !settings.popupEnabled) Popups.popups.filter((popup) => !popup.isPersistent).forEach((popup) => Popups.remove(popup));

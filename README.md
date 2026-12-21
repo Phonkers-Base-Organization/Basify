@@ -200,7 +200,7 @@ Available settings include:
 - **Popup** — show or hide skip popups, choose their style (grouped, stack, or summary), change their duration, and control how many can be visible at once and per run of skips.
 - **Playing track** — enable or disable the Now Playing bar background and the glow of the right sidebar.
 - **Artist names** — enable or disable colors, status shapes, and flags, and choose the flag style.
-- **Playlist rating** — show or hide the safety rating on playlist pages.
+- **Playlist Safety** — show or hide the safety rating on playlist pages.
 - **Storage** — choose how much disk space saved data may use (25, 50, 100, or 250 MB), clear it, or reset the settings.
 - **Diagnostics** — see which parts of Basify work and what is wrong with the others.
 
