@@ -11,6 +11,7 @@ export const MAX_VISIBLE_POPUPS = 10;
 
 function createDefaults() {
   return {
+    enabled: true,
     locale: getSpotifyLanguage(),
     skipEnabled: true,
     skipBlockedArtists: true,
@@ -126,7 +127,8 @@ export class Settings {
   }
 
   static reset() {
-    return Settings.update({ ...createDefaults(), locale: Settings.get().locale });
+    const { enabled, locale } = Settings.get();
+    return Settings.update({ ...createDefaults(), enabled, locale });
   }
 
   static requestUpdateNotice() {

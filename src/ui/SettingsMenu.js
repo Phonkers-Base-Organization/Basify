@@ -4,6 +4,7 @@ import { Database } from "../services/database.js";
 import { MAX_VISIBLE_POPUPS, POPUP_MODES, Settings, STORAGE_LIMITS_MB } from "../services/settings.js";
 import { Diagnostics } from "../spotify/diagnostics.js";
 import { Button, NumberInput, SegmentedControl, Toggle } from "./controls.js";
+import { PowerMenu } from "./PowerMenu.js";
 import { createElement, injectStyles } from "./styles.js";
 
 const USAGE_REFRESH_MS = 3000;
@@ -15,13 +16,20 @@ export class SettingsMenu {
 
   static registerButton() {
     if (SettingsMenu.button) return;
-    SettingsMenu.injectStyles();
+    SettingsMenu.injectButtonStyles();
     // The last argument places the button in the right-hand group, beside "What's New".
     SettingsMenu.button = new Spicetify.Topbar.Button(t("settingsTitle"), settingsSvg, SettingsMenu.open, false, true);
     SettingsMenu.button.element.classList.add("basify-topbar-button");
+    PowerMenu.attach(SettingsMenu.button.element);
+    SettingsMenu.updateDimming();
     Settings.changed.on((_, changedKeys) => {
       if (changedKeys.has("locale")) SettingsMenu.updateTitles();
+      if (changedKeys.has("enabled")) SettingsMenu.updateDimming();
     });
+  }
+
+  static updateDimming() {
+    SettingsMenu.button.element.classList.toggle("is-off", !Settings.get().enabled);
   }
 
   static updateTitles() {
@@ -33,6 +41,7 @@ export class SettingsMenu {
   }
 
   static open() {
+    SettingsMenu.injectStyles();
     const container = createElement("div", "basify-settings");
     Spicetify.PopupModal.display({ title: t("settingsTitle"), content: container, isLarge: true });
     Spicetify.ReactDOM.render(h(SettingsPage), container);
@@ -42,7 +51,11 @@ export class SettingsMenu {
     injectStyles(
       "basify-settings-style",
       `
-      .basify-settings { display: flex; flex-direction: column; gap: 20px; padding-bottom: 8px; color: #ffffff; font-size: 14px; }
+      .basify-settings, .basify-settings-content { display: flex; flex-direction: column; gap: 20px; }
+      .basify-settings { padding-bottom: 8px; color: #ffffff; font-size: 14px; }
+      .basify-settings-content { min-width: 0; margin: 0; padding: 0; border: 0; }
+      .basify-settings-content:disabled { opacity: 0.45; filter: grayscale(1); pointer-events: none; }
+      .basify-settings-content:disabled .basify-settings-row { opacity: 1; }
       .basify-settings h2 { margin: 0 0 8px; color: #ffffff; font-size: 16px; font-weight: 600; }
       .basify-settings-card { overflow: hidden; border-radius: 12px; background: #242424; }
       .basify-settings-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; }
@@ -58,8 +71,18 @@ export class SettingsMenu {
       .basify-settings-info > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .basify-settings-info svg { width: 100px; height: auto; }
       .basify-settings-info a { color: #ffffff; }
+    `,
+    );
+  }
+
+  // While Basify is off, these are the only styles on the page until its menu or settings are opened.
+  static injectButtonStyles() {
+    injectStyles(
+      "basify-topbar-button-style",
+      `
       .basify-topbar-button button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
       .basify-topbar-button svg { display: block; width: 32px !important; height: 32px !important; margin: 0 !important; --basify-settings-button-bg: transparent; --basify-settings-button-icon: var(--spice-subtext, #b3b3b3); }
+      .basify-topbar-button.is-off svg { opacity: 0.4; }
       .basify-topbar-button button:hover svg { --basify-settings-button-icon: var(--spice-text, #ffffff); }
       .basify-topbar-button button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
     `,
@@ -181,9 +204,10 @@ function SettingsPage() {
     );
   const withoutPopups = !settings.popupEnabled;
 
-  return h(
-    Spicetify.React.Fragment,
-    null,
+  // A disabled fieldset disables every control inside it.
+  const content = h(
+    "fieldset",
+    { className: "basify-settings-content", disabled: !settings.enabled },
     h(
       Section,
       { title: t("language") },
@@ -257,7 +281,7 @@ function SettingsPage() {
         ),
       ),
     ),
-    h(DiagnosticsSection),
-    h(InfoSection),
+    settings.enabled && h(DiagnosticsSection),
   );
+  return h(Spicetify.React.Fragment, null, content, h(InfoSection));
 }

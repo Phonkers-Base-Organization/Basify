@@ -13,9 +13,13 @@ import { Diagnostics } from "./spotify/diagnostics.js";
 import { DomWatcher } from "./spotify/domWatcher.js";
 import { Popups } from "./ui/Popups.js";
 import { SettingsMenu } from "./ui/SettingsMenu.js";
-import { sleep } from "./utils/async.js";
+import { runAfter, sleep } from "./utils/async.js";
 
 const READY_CHECK_MS = 100;
+// Lets the switch finish its movement before the page reloads.
+const TURN_OFF_DELAY_MS = 300;
+
+let isRunning = false;
 
 function isSpotifyReady() {
   return Boolean(
@@ -38,9 +42,8 @@ function start(name, task) {
   }
 }
 
-async function main() {
-  while (!isSpotifyReady()) await sleep(READY_CHECK_MS);
-  Settings.load();
+function startFeatures() {
+  isRunning = true;
   ArtistStore.start();
   AlbumStore.start();
   DistributorList.start();
@@ -55,9 +58,30 @@ async function main() {
   start("Track rows", TrackRows.start);
   start("Artist page", ArtistPage.start);
   start("Playlist rating", PlaylistRating.start);
-  start("Settings button", SettingsMenu.registerButton);
   start("Page updates", DomWatcher.start);
   if (Settings.updateNotice) start("Update notice", () => Popups.showUpdateNotice(SettingsMenu.open));
+}
+
+// Turning Basify off reloads Spotify's page, which then only gets the button. That removes every style, listener and
+// unfinished task at once, and the music keeps playing. Turning it on needs no reload.
+function applyPower() {
+  if (Settings.get().enabled) {
+    if (!isRunning) startFeatures();
+  } else if (isRunning) {
+    runAfter(TURN_OFF_DELAY_MS, () => {
+      if (!Settings.get().enabled) location.reload();
+    });
+  }
+}
+
+async function main() {
+  while (!isSpotifyReady()) await sleep(READY_CHECK_MS);
+  Settings.load();
+  start("Settings button", SettingsMenu.registerButton);
+  Settings.changed.on((_, changedKeys) => {
+    if (changedKeys.has("enabled")) applyPower();
+  });
+  applyPower();
 }
 
 main();

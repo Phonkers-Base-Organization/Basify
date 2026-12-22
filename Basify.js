@@ -200,6 +200,7 @@
 	];
 	function createDefaults() {
 		return {
+			enabled: true,
 			locale: getSpotifyLanguage(),
 			skipEnabled: true,
 			skipBlockedArtists: true,
@@ -292,9 +293,11 @@
 			return Settings.current;
 		}
 		static reset() {
+			const { enabled, locale } = Settings.get();
 			return Settings.update({
 				...createDefaults(),
-				locale: Settings.get().locale
+				enabled,
+				locale
 			});
 		}
 		static requestUpdateNotice() {
@@ -1269,7 +1272,7 @@
 		return element;
 	}
 	// src/ui/TrustBadge.js
-	var CARD_RADIUS$1 = 12;
+	var CARD_RADIUS$2 = 12;
 	var CARD_PADDING$1 = 24;
 	function createIcon(svg) {
 		const icon = createElement("span", "basify-badge-icon");
@@ -1323,8 +1326,8 @@
     .basify-badge img { width: 1.5em !important; height: 1.125em !important; border-radius: 2px; }
     .basify-badge-icon { display: inline-flex; }
     .basify-badge-icon svg { width: 1.25em; height: 1.25em; margin: 0 !important; }
-    .basify-description { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: ${CARD_PADDING$1}px; border: 1px solid color-mix(in srgb, var(--basify-badge-color) 55%, transparent); border-radius: ${CARD_RADIUS$1}px; background: linear-gradient(180deg, color-mix(in srgb, var(--basify-badge-color) 28%, #101010) 0%, #101010 72%); --basify-badge-size: 16px; }
-    .basify-description .basify-badge { border-radius: ${Math.min(8, getInnerRadius(CARD_RADIUS$1, CARD_PADDING$1))}px; }
+    .basify-description { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: ${CARD_PADDING$1}px; border: 1px solid color-mix(in srgb, var(--basify-badge-color) 55%, transparent); border-radius: ${CARD_RADIUS$2}px; background: linear-gradient(180deg, color-mix(in srgb, var(--basify-badge-color) 28%, #101010) 0%, #101010 72%); --basify-badge-size: 16px; }
+    .basify-description .basify-badge { border-radius: ${Math.min(8, getInnerRadius(CARD_RADIUS$2, CARD_PADDING$1))}px; }
     .basify-description p { margin: 0; color: #e3e8eb; font-size: 15px; font-weight: 500; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   `);
 	}
@@ -1911,7 +1914,7 @@
 		}
 	};
 	// src/ui/Tooltip.js
-	var SCREEN_MARGIN$1 = 8;
+	var SCREEN_MARGIN$2 = 8;
 	var Tooltip = class Tooltip {
 		static element = null;
 		static target = null;
@@ -1933,8 +1936,8 @@
 			const size = Tooltip.element.getBoundingClientRect();
 			const left = anchor.left + anchor.width / 2 - size.width / 2;
 			const above = anchor.top - size.height - 6;
-			Tooltip.element.style.left = `${Math.max(SCREEN_MARGIN$1, Math.min(left, innerWidth - size.width - SCREEN_MARGIN$1))}px`;
-			Tooltip.element.style.top = `${above >= SCREEN_MARGIN$1 ? above : anchor.bottom + 6}px`;
+			Tooltip.element.style.left = `${Math.max(SCREEN_MARGIN$2, Math.min(left, innerWidth - size.width - SCREEN_MARGIN$2))}px`;
+			Tooltip.element.style.top = `${above >= SCREEN_MARGIN$2 ? above : anchor.bottom + 6}px`;
 			Tooltip.element.classList.add("is-visible");
 		}
 		static hide(target) {
@@ -2282,10 +2285,10 @@
 		return colors.get(url);
 	}
 	// src/ui/Popups.js
-	var CARD_RADIUS = 12;
+	var CARD_RADIUS$1 = 12;
 	var CARD_PADDING = 16;
 	var CONTAINER_BOTTOM = 112;
-	var SCREEN_MARGIN = 72;
+	var SCREEN_MARGIN$1 = 72;
 	var AFTER_HOVER_MS = 1500;
 	var AFTER_HOVER_STEP_MS = 250;
 	var REMOVE_MS = 200;
@@ -2530,7 +2533,7 @@
 			});
 		}
 		static fitsOnScreen() {
-			return Popups.container.scrollHeight <= innerHeight - CONTAINER_BOTTOM - SCREEN_MARGIN;
+			return Popups.container.scrollHeight <= innerHeight - CONTAINER_BOTTOM - SCREEN_MARGIN$1;
 		}
 		static applyLimit() {
 			const limited = () => Popups.popups.filter((popup) => !popup.isPersistent);
@@ -2562,7 +2565,7 @@
 		static injectStyles() {
 			injectStyles("basify-popups-style", `
       .basify-popups { position: fixed; right: 24px; bottom: ${CONTAINER_BOTTOM}px; z-index: 9999; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-width: min(440px, calc(100vw - 48px)); pointer-events: none; }
-      .basify-popup { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: 360px; max-width: 100%; padding: ${CARD_PADDING}px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: ${CARD_RADIUS}px; background: linear-gradient(180deg, color-mix(in srgb, var(--basify-cover-color) 80%, #101010) 0%, color-mix(in srgb, var(--basify-cover-color) 35%, #101010) 40%, #101010 100%) padding-box; color: #ffffff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: auto; }
+      .basify-popup { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: 360px; max-width: 100%; padding: ${CARD_PADDING}px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: ${CARD_RADIUS$1}px; background: linear-gradient(180deg, color-mix(in srgb, var(--basify-cover-color) 80%, #101010) 0%, color-mix(in srgb, var(--basify-cover-color) 35%, #101010) 40%, #101010 100%) padding-box; color: #ffffff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: auto; }
       .basify-popup.is-visible { opacity: 1; transform: none; }
       .basify-popup-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .basify-popup-title { color: #e3e8eb; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
@@ -2574,8 +2577,8 @@
       button:is(.basify-popup-track, .basify-popup-name) { cursor: pointer; }
       button:is(.basify-popup-track, .basify-popup-name):hover { text-decoration: underline; }
       .basify-popup-text { font-size: 14px; font-weight: 500; line-height: 1.45; }
-      .basify-popup-reason { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 10px; border-radius: ${getInnerRadius(CARD_RADIUS, CARD_PADDING)}px; background: rgba(255, 255, 255, 0.07); }
-      .basify-popup-button { padding: 10px 16px; border: 0; border-radius: ${getInnerRadius(CARD_RADIUS, CARD_PADDING)}px; background: #ffffff; color: #101010; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+      .basify-popup-reason { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 10px; border-radius: ${getInnerRadius(CARD_RADIUS$1, CARD_PADDING)}px; background: rgba(255, 255, 255, 0.07); }
+      .basify-popup-button { padding: 10px 16px; border: 0; border-radius: ${getInnerRadius(CARD_RADIUS$1, CARD_PADDING)}px; background: #ffffff; color: #101010; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
       .basify-popup-button:hover { background: #e3e8eb; }
       .basify-popup :is(button):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
       .basify-popup-list { display: flex; flex-direction: column; gap: 14px; max-height: min(320px, 40vh); margin-right: -8px; padding-right: 8px; overflow-y: auto; overscroll-behavior: contain; }
@@ -3483,6 +3486,81 @@
     @media (prefers-reduced-motion: reduce) { .basify-toggle, .basify-toggle-thumb, .basify-segments { transition: none !important; } }
   `);
 	}
+	// src/ui/PowerMenu.js
+	var NAME = "Basify";
+	var SCREEN_MARGIN = 8;
+	var GAP = 8;
+	var CARD_RADIUS = 22;
+	var PowerMenu = class PowerMenu {
+		static element = null;
+		static closing = null;
+		static attach(anchor) {
+			anchor.addEventListener("contextmenu", (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				if (PowerMenu.element) PowerMenu.close();
+				else PowerMenu.open(anchor);
+			});
+		}
+		static open(anchor) {
+			PowerMenu.injectStyles();
+			const element = createElement("div", "basify-power-menu");
+			PowerMenu.element = element;
+			document.body.appendChild(element);
+			Spicetify.ReactDOM.render(Spicetify.React.createElement(PowerSwitch), element);
+			PowerMenu.place(anchor);
+			PowerMenu.closeWhenLeft(anchor);
+		}
+		static place(anchor) {
+			const button = anchor.getBoundingClientRect();
+			const { width } = PowerMenu.element.getBoundingClientRect();
+			const left = button.left + button.width / 2 - width / 2;
+			PowerMenu.element.style.left = `${Math.max(SCREEN_MARGIN, Math.min(left, innerWidth - width - SCREEN_MARGIN))}px`;
+			PowerMenu.element.style.top = `${button.bottom + GAP}px`;
+		}
+		static closeWhenLeft(anchor) {
+			PowerMenu.closing = new AbortController();
+			const options = {
+				capture: true,
+				signal: PowerMenu.closing.signal
+			};
+			document.addEventListener("pointerdown", (event) => {
+				const isRightClick = event.button === 2 || event.ctrlKey;
+				if (PowerMenu.element.contains(event.target) || isRightClick && anchor.contains(event.target)) return;
+				PowerMenu.close();
+			}, options);
+			document.addEventListener("keydown", (event) => {
+				if (event.key !== "Escape") return;
+				event.stopPropagation();
+				PowerMenu.close();
+				anchor.querySelector("button")?.focus();
+			}, options);
+			window.addEventListener("resize", PowerMenu.close, options);
+		}
+		static close() {
+			PowerMenu.closing?.abort();
+			PowerMenu.closing = null;
+			if (!PowerMenu.element) return;
+			Spicetify.ReactDOM.unmountComponentAtNode(PowerMenu.element);
+			PowerMenu.element.remove();
+			PowerMenu.element = null;
+		}
+		static injectStyles() {
+			injectStyles("basify-power-menu-style", `
+      .basify-power-menu { position: fixed; z-index: 9999; display: flex; align-items: center; gap: 14px; padding: 9px 9px 9px 16px; border: 1px solid #424242; border-radius: ${CARD_RADIUS}px; background: #242424; color: #ffffff; font-size: 14px; font-weight: 500; line-height: 24px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); -webkit-app-region: no-drag; }
+    `);
+		}
+	};
+	function PowerSwitch() {
+		const { createElement: h, Fragment, useEffect, useState } = Spicetify.React;
+		const [enabled, setEnabled] = useState(() => Settings.get().enabled);
+		useEffect(() => Settings.changed.on((settings) => setEnabled(settings.enabled)), []);
+		return h(Fragment, null, h("span", null, NAME), h(Toggle, {
+			label: NAME,
+			value: enabled,
+			onChange: (value) => Settings.update({ enabled: value })
+		}));
+	}
 	// src/ui/SettingsMenu.js
 	var USAGE_REFRESH_MS = 3e3;
 	var { t } = BasifyI18n;
@@ -3491,12 +3569,18 @@
 		static button = null;
 		static registerButton() {
 			if (SettingsMenu.button) return;
-			SettingsMenu.injectStyles();
+			SettingsMenu.injectButtonStyles();
 			SettingsMenu.button = new Spicetify.Topbar.Button(t("settingsTitle"), settingsSvg, SettingsMenu.open, false, true);
 			SettingsMenu.button.element.classList.add("basify-topbar-button");
+			PowerMenu.attach(SettingsMenu.button.element);
+			SettingsMenu.updateDimming();
 			Settings.changed.on((_, changedKeys) => {
 				if (changedKeys.has("locale")) SettingsMenu.updateTitles();
+				if (changedKeys.has("enabled")) SettingsMenu.updateDimming();
 			});
+		}
+		static updateDimming() {
+			SettingsMenu.button.element.classList.toggle("is-off", !Settings.get().enabled);
 		}
 		static updateTitles() {
 			const title = t("settingsTitle");
@@ -3505,6 +3589,7 @@
 			if (heading) heading.textContent = title;
 		}
 		static open() {
+			SettingsMenu.injectStyles();
 			const container = createElement("div", "basify-settings");
 			Spicetify.PopupModal.display({
 				title: t("settingsTitle"),
@@ -3515,7 +3600,11 @@
 		}
 		static injectStyles() {
 			injectStyles("basify-settings-style", `
-      .basify-settings { display: flex; flex-direction: column; gap: 20px; padding-bottom: 8px; color: #ffffff; font-size: 14px; }
+      .basify-settings, .basify-settings-content { display: flex; flex-direction: column; gap: 20px; }
+      .basify-settings { padding-bottom: 8px; color: #ffffff; font-size: 14px; }
+      .basify-settings-content { min-width: 0; margin: 0; padding: 0; border: 0; }
+      .basify-settings-content:disabled { opacity: 0.45; filter: grayscale(1); pointer-events: none; }
+      .basify-settings-content:disabled .basify-settings-row { opacity: 1; }
       .basify-settings h2 { margin: 0 0 8px; color: #ffffff; font-size: 16px; font-weight: 600; }
       .basify-settings-card { overflow: hidden; border-radius: 12px; background: #242424; }
       .basify-settings-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; }
@@ -3531,8 +3620,13 @@
       .basify-settings-info > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .basify-settings-info svg { width: 100px; height: auto; }
       .basify-settings-info a { color: #ffffff; }
+    `);
+		}
+		static injectButtonStyles() {
+			injectStyles("basify-topbar-button-style", `
       .basify-topbar-button button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
       .basify-topbar-button svg { display: block; width: 32px !important; height: 32px !important; margin: 0 !important; --basify-settings-button-bg: transparent; --basify-settings-button-icon: var(--spice-subtext, #b3b3b3); }
+      .basify-topbar-button.is-off svg { opacity: 0.4; }
       .basify-topbar-button button:hover svg { --basify-settings-button-icon: var(--spice-text, #ffffff); }
       .basify-topbar-button button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
     `);
@@ -3624,7 +3718,10 @@
 			onChange: (value) => Settings.update({ [key]: value })
 		}));
 		const withoutPopups = !settings.popupEnabled;
-		return h(Spicetify.React.Fragment, null, h(Section, { title: t("language") }, choice("locale", "locale", [{
+		const content = h("fieldset", {
+			className: "basify-settings-content",
+			disabled: !settings.enabled
+		}, h(Section, { title: t("language") }, choice("locale", "locale", [{
 			value: "en",
 			label: "English"
 		}, {
@@ -3656,10 +3753,13 @@
 		}, h(Button, { onClick: () => {
 			Settings.reset();
 			Spicetify.showNotification(t("settingsResetNotification"));
-		} }, t("resetButton")))), h(DiagnosticsSection), h(InfoSection));
+		} }, t("resetButton")))), settings.enabled && h(DiagnosticsSection));
+		return h(Spicetify.React.Fragment, null, content, h(InfoSection));
 	}
 	// src/index.js
 	var READY_CHECK_MS = 100;
+	var TURN_OFF_DELAY_MS = 300;
+	var isRunning = false;
 	function isSpotifyReady() {
 		return Boolean(window.Spicetify?.Player?.data && Spicetify.Platform?.History && Spicetify.Platform.PlayerAPI && Spicetify.LocalStorage && Spicetify.React && Spicetify.ReactDOM && Spicetify.Topbar);
 	}
@@ -3670,9 +3770,8 @@
 			Diagnostics.fail(name, error);
 		}
 	}
-	async function main() {
-		while (!isSpotifyReady()) await sleep(READY_CHECK_MS);
-		Settings.load();
+	function startFeatures() {
+		isRunning = true;
 		ArtistStore.start();
 		AlbumStore.start();
 		DistributorList.start();
@@ -3686,9 +3785,24 @@
 		start("Track rows", TrackRows.start);
 		start("Artist page", ArtistPage.start);
 		start("Playlist rating", PlaylistRating.start);
-		start("Settings button", SettingsMenu.registerButton);
 		start("Page updates", DomWatcher.start);
 		if (Settings.updateNotice) start("Update notice", () => Popups.showUpdateNotice(SettingsMenu.open));
+	}
+	function applyPower() {
+		if (Settings.get().enabled) {
+			if (!isRunning) startFeatures();
+		} else if (isRunning) runAfter(TURN_OFF_DELAY_MS, () => {
+			if (!Settings.get().enabled) location.reload();
+		});
+	}
+	async function main() {
+		while (!isSpotifyReady()) await sleep(READY_CHECK_MS);
+		Settings.load();
+		start("Settings button", SettingsMenu.registerButton);
+		Settings.changed.on((_, changedKeys) => {
+			if (changedKeys.has("enabled")) applyPower();
+		});
+		applyPower();
 	}
 	main();
 })();

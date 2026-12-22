@@ -24,6 +24,7 @@ Basify can be configured from its settings menu to:
 - Show how safe a playlist is, from 0 to 100%.
 - Add country and trust information to Spotify artist pages.
 - Use English or Ukrainian interface text.
+- Turn off completely, and back on, without leaving Spotify.
 
 All artist trust and country information is taken from [Phonkersbase](https://www.phonkersbase.com/en).
 
@@ -191,6 +192,9 @@ You can also remove `Basify.js` from the `Extensions` folder after disabling it.
 ## Settings
 
 Basify adds a settings button to Spotify’s top bar.
+
+- **Left-click** opens the settings.
+- **Right-click** opens a switch that turns Basify on or off. While Basify is off, only the dimmed button is loaded: nothing is skipped, colored, or added to pages, and the settings are grayed out. Turning it off reloads Spotify’s window, and the music keeps playing.
 
 Available settings include:
 
