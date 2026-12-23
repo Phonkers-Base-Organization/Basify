@@ -24,7 +24,7 @@ export class PlayGuard {
   // After Basify stopped because nothing can be played, continuing the same blocked track makes no sense.
   static shouldCancelResume() {
     const { track, verdict } = NowPlaying;
-    const isStopped = Skipping.session.stopped && Skipping.handledTrack === track;
+    const isStopped = track && Skipping.stoppedTrack === track;
     if (!isStopped || !verdict?.shouldSkip() || !SpotifyPlayer.isThisDevice()) return false;
     Popups.showNothingToPlay();
     return true;

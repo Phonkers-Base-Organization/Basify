@@ -33,6 +33,12 @@ export class NowPlaying {
 
   static async update() {
     const track = SpotifyPlayer.getCurrentTrack();
+    // Spotify sometimes reports the same playback twice.
+    const isReported = track?.playbackId && NowPlaying.track?.playbackId === track.playbackId;
+    if (isReported && NowPlaying.track.uri === track.uri) {
+      NowPlaying.judge();
+      return;
+    }
     NowPlaying.track = track;
     if (track) NowPlaying.started.emit(track);
     NowPlaying.judge();

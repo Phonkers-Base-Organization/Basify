@@ -60,13 +60,24 @@ export class SettingsMenu {
       .basify-settings-card { overflow: hidden; border-radius: 12px; background: #242424; }
       .basify-settings-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; }
       .basify-settings-row + .basify-settings-row { border-top: 1px solid #333333; }
-      .basify-settings-row.is-disabled { opacity: 0.45; }
+      .basify-settings-row.is-disabled { opacity: 0.45; filter: grayscale(1); }
+      .basify-settings-row.is-disabled > :not(.basify-settings-text) { pointer-events: none; }
       .basify-settings-text { flex: 1 1 220px; min-width: 0; }
       .basify-settings-label { font-weight: 500; line-height: 1.35; }
       .basify-settings-description { margin-top: 2px; color: #b3b3b3; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
       .basify-settings-part { display: flex; align-items: center; gap: 8px; }
       .basify-settings-part::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #1ed760; }
       .basify-settings-part.is-broken::before { background: #ff4d4d; }
+      .basify-diagnostics { interpolate-size: allow-keywords; }
+      .basify-diagnostics summary { display: flex; align-items: center; gap: 8px; width: fit-content; border-radius: 4px; cursor: pointer; list-style: none; }
+      .basify-diagnostics h2 { margin: 0; }
+      .basify-diagnostics summary::after { content: ""; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.2s ease, margin 0.2s ease; }
+      .basify-diagnostics[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+      .basify-diagnostics summary:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
+      .basify-diagnostics::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete; }
+      .basify-diagnostics[open]::details-content { block-size: auto; }
+      .basify-diagnostics .basify-settings-card { margin-top: 8px; }
+      @media (prefers-reduced-motion: reduce) { .basify-diagnostics summary::after, .basify-diagnostics::details-content { transition: none; } }
       .basify-settings-info { display: flex; flex-direction: column; gap: 4px; color: #b3b3b3; font-size: 13px; }
       .basify-settings-info > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .basify-settings-info svg { width: 100px; height: auto; }
@@ -129,19 +140,25 @@ function CacheRow({ limitMb }) {
   );
 }
 
+// Only a heading until it's clicked.
 function DiagnosticsSection() {
   const { useEffect, useState } = Spicetify.React;
   const [parts, setParts] = useState(() => Diagnostics.list());
   useEffect(() => Diagnostics.changed.on(() => setParts(Diagnostics.list())), []);
   return h(
-    Section,
-    { title: t("diagnostics") },
-    parts.map(({ part, ok, detail }) =>
-      h(Row, {
-        key: part,
-        label: h("div", { className: `basify-settings-part${ok ? "" : " is-broken"}` }, BasifyI18n.partName(part)),
-        description: ok ? null : `${t("notWorking")}: ${detail}`,
-      }),
+    "details",
+    { className: "basify-diagnostics" },
+    h("summary", null, h("h2", null, t("diagnostics"))),
+    h(
+      "div",
+      { className: "basify-settings-card" },
+      parts.map(({ part, ok, detail }) =>
+        h(Row, {
+          key: part,
+          label: h("div", { className: `basify-settings-part${ok ? "" : " is-broken"}` }, BasifyI18n.partName(part)),
+          description: ok ? null : `${t("notWorking")}: ${detail}`,
+        }),
+      ),
     ),
   );
 }
@@ -202,7 +219,8 @@ function SettingsPage() {
         onChange: (value) => Settings.update({ [key]: value }),
       }),
     );
-  const withoutPopups = !settings.popupEnabled;
+  const withoutSkipping = !settings.skipEnabled;
+  const withoutPopups = withoutSkipping || !settings.popupEnabled;
 
   // A disabled fieldset disables every control inside it.
   const content = h(
@@ -220,14 +238,14 @@ function SettingsPage() {
     h(
       Section,
       { title: t("skipStatusFilter") },
-      toggle("skipBlockedArtists", "blocked"),
-      toggle("skipWarningArtists", "warning"),
-      toggle("skipUnknownArtists", "unknown"),
+      toggle("skipBlockedArtists", "blocked", withoutSkipping),
+      toggle("skipWarningArtists", "warning", withoutSkipping),
+      toggle("skipUnknownArtists", "unknown", withoutSkipping),
     ),
     h(
       Section,
       { title: t("popup") },
-      toggle("popupEnabled", "showSkipPopup"),
+      toggle("popupEnabled", "showSkipPopup", withoutSkipping),
       choice(
         "popupMode",
         "popupMode",
@@ -236,11 +254,6 @@ function SettingsPage() {
       ),
       number("popupDurationMs", "popupDuration", { factor: 1000, min: 1, max: 60, step: 0.5, disabled: withoutPopups }),
       number("visibleToastLimit", "visiblePopupLimit", { min: 1, max: MAX_VISIBLE_POPUPS, disabled: withoutPopups }),
-      number("popupsPerRun", "popupsPerRun", {
-        min: 1,
-        max: settings.visibleToastLimit,
-        disabled: withoutPopups || settings.popupMode !== "grouped",
-      }),
     ),
     h(
       Section,

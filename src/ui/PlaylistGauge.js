@@ -8,17 +8,26 @@ const RED = [255, 77, 77];
 const YELLOW = [245, 197, 66];
 const GREEN = [30, 215, 96];
 const GREY = "#8a8a8a";
-// The colours are pure here and blend in between, so red meets yellow at 40% and yellow meets green at 75%.
+// To the eye red fills about 40% of the scale, yellow 35% and green 25%. Orange still looks red and lime already looks
+// green, so yellow needs a wide part of its own and its blend into green starts late.
 const COLOR_POINTS = [
-  [22.5, RED],
-  [57.5, YELLOW],
-  [92.5, GREEN],
+  [27, RED],
+  [45, YELLOW],
+  [70, YELLOW],
+  [88, GREEN],
 ];
+const GRADIENT_STEP = 2;
 const ZONES = [
-  { from: 75, textKey: "rating.good", color: GREEN },
-  { from: 40, textKey: "rating.mild", color: YELLOW },
-  { from: 0, textKey: "rating.bad", color: RED },
+  { from: 75, textKey: "rating.good" },
+  { from: 40, textKey: "rating.mild" },
+  { from: 0, textKey: "rating.bad" },
 ];
+// The round ends make the arc longer than the line it's drawn along. The scale includes them, so its end is where the
+// colour really ends. Lengths are in percent of the line.
+const RADIUS = 40;
+const STROKE = 10;
+const ROUND_END = (STROKE / 2 / (Math.PI * RADIUS)) * 100;
+const SCALE = 1 + (2 * ROUND_END) / 100;
 const COUNT_DURATION_MS = 700;
 
 const toCss = (color) => `rgb(${color.map(Math.round).join(", ")})`;
@@ -28,19 +37,23 @@ function getArcColor(percent) {
   for (let i = 1; i < COLOR_POINTS.length; i++) {
     const [start, from] = COLOR_POINTS[i - 1];
     const [end, to] = COLOR_POINTS[i];
-    if (percent <= end) return from.map((value, c) => value + ((to[c] - value) * (percent - start)) / (end - start));
+    if (percent > end) continue;
+    // Starts and ends slowly, so no edge is visible where a blend begins.
+    const progress = (percent - start) / (end - start);
+    const share = progress * progress * (3 - 2 * progress);
+    return from.map((value, c) => value + (to[c] - value) * share);
   }
   return COLOR_POINTS.at(-1)[1];
 }
 
-// Moving along a half circle, the horizontal position follows a cosine. A horizontal gradient with stops placed that
-// way changes colour evenly along the arc.
-function createGradientStops() {
-  return Array.from({ length: 21 }, (_, index) => {
-    const percent = index * 5;
-    const offset = (1 - Math.cos((percent / 100) * Math.PI)) / 2;
-    return `<stop offset="${offset.toFixed(4)}" stop-color="${toCss(getArcColor(percent))}"/>`;
-  }).join("");
+// The colours turn around the centre of the dial, so each takes exactly its share of the arc.
+function createGradient() {
+  const toDegrees = (percent) => (percent * SCALE * 1.8).toFixed(2);
+  const stops = [];
+  for (let percent = 0; percent <= 100; percent += GRADIENT_STEP) {
+    stops.push(`${toCss(getArcColor(percent))} ${toDegrees(percent)}deg`);
+  }
+  return `conic-gradient(from ${(270 - ROUND_END * 1.8).toFixed(2)}deg at 50px 50px, ${stops.join(", ")})`;
 }
 
 export class PlaylistGauge {
@@ -70,13 +83,13 @@ export class PlaylistGauge {
   static createCard() {
     PlaylistGauge.injectStyles();
     const card = createElement("div", CARD_CLASS);
-    const arc = `d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke-width="10" stroke-linecap="round" pathLength="100"`;
+    const arc = `d="M 10 50 A ${RADIUS} ${RADIUS} 0 0 1 90 50" fill="none" stroke-width="${STROKE}" stroke-linecap="round" pathLength="100"`;
     const dial = createElement("div", "basify-gauge-dial");
     dial.innerHTML = `
       <svg viewBox="0 0 100 56" aria-hidden="true">
-        <defs><linearGradient id="basify-gauge-gradient" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="90" y2="0">${createGradientStops()}</linearGradient></defs>
+        <mask id="basify-gauge-mask"><path class="basify-gauge-fill" ${arc} stroke="#ffffff"/></mask>
         <path ${arc} stroke="#2f2f2f"/>
-        <path class="basify-gauge-fill" ${arc} stroke="url(#basify-gauge-gradient)"/>
+        <g mask="url(#basify-gauge-mask)"><foreignObject width="100" height="56"><div class="basify-gauge-colors"></div></foreignObject></g>
       </svg>`;
     dial.appendChild(createElement("div", "basify-gauge-percent"));
     const texts = createElement("div", "basify-gauge-texts");
@@ -104,7 +117,6 @@ export class PlaylistGauge {
     } else {
       const zone = ZONES.find(({ from }) => rating.percent >= from);
       verdict.textContent = t(zone.textKey);
-      verdict.style.color = toCss(zone.color);
       const isPartial = playlist.loading && rating.checked < rating.total;
       summary.textContent = isPartial
         ? t("rating.progress", { checked: rating.checked, total: rating.total })
@@ -117,12 +129,14 @@ export class PlaylistGauge {
     cancelAnimationFrame(PlaylistGauge.animation);
     const fill = card.querySelector(".basify-gauge-fill");
     const text = card.querySelector(".basify-gauge-percent");
+    const verdict = card.querySelector(".basify-gauge-verdict");
     const show = (value) => {
       PlaylistGauge.shownPercent = value;
-      fill.style.strokeDasharray = `${value} 200`;
+      fill.style.strokeDasharray = `${Math.max(0.01, value * SCALE - 2 * ROUND_END)} 200`;
       // A round line end would still be visible as a dot at zero.
       fill.style.visibility = value > 0 ? "visible" : "hidden";
       text.textContent = `${Math.floor(value)}%`;
+      if (target !== null) verdict.style.color = toCss(getArcColor(value));
     };
     if (target === null) {
       show(0);
@@ -164,6 +178,7 @@ export class PlaylistGauge {
       .${CARD_CLASS} { display: flex; align-items: center; gap: 16px; width: fit-content; max-width: 100%; margin-top: 12px; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: rgba(16, 16, 16, 0.55); box-sizing: border-box; }
       .basify-gauge-dial { position: relative; flex: 0 0 auto; width: 92px; }
       .basify-gauge-dial svg { display: block; width: 100%; }
+      .basify-gauge-colors { width: 100px; height: 56px; background: ${createGradient()}; }
       .basify-gauge-percent { position: absolute; inset: auto 0 -2px; color: #ffffff; font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
       .basify-gauge-texts { min-width: 0; }
       .basify-gauge-verdict { font-size: 16px; font-weight: 700; line-height: 1.3; }

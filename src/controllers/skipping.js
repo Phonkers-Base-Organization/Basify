@@ -5,18 +5,21 @@ import { Priority } from "../services/phonkersbase.js";
 import { Settings } from "../services/settings.js";
 import { getCoverColor } from "../spotify/coverColor.js";
 import { SpotifyPlayer } from "../spotify/player.js";
-import { SpotifyQueue } from "../spotify/queue.js";
+import { PREVIEW_TIMEOUT_MS, SpotifyQueue } from "../spotify/queue.js";
 import { Popups } from "../ui/Popups.js";
-import { runAfter, sleep } from "../utils/async.js";
+import { runAfter } from "../utils/async.js";
 import { NowPlaying } from "./nowPlaying.js";
 
 const DEVICE_CHECK_MS = 2000;
 const SEARCH_TIMEOUT_MS = 10000;
-const QUEUE_REFILL_MS = 800;
-const NO_NEW_TRACKS_MS = 1200;
+const QUEUE_CHECK_MS = 500;
 const URGENT_TRACKS = 5;
-// Several events arrive about one track. Skipping it again only makes sense if Spotify ignored the first attempt.
-const RETRY_SKIP_MS = 1500;
+// How many tracks of a changed queue Spotify keeps.
+const KEPT_TRACKS = 50;
+// Spotify reports a new queue in several steps. It's only changed after the reports have stopped for this long.
+const CLEAN_DELAY_MS = 150;
+// How long a skip may take before it counts as ignored by Spotify.
+const SKIP_TIMEOUT_MS = 2500;
 const PAUSE_CHECK_MS = 300;
 
 const keyOf = (track) => track.uid || track.uri;
@@ -27,36 +30,38 @@ function createSession(contextUri) {
     contextUri,
     requested: new Set(),
     removed: new Set(),
-    gone: new Set(),
-    // Removed tracks, by the track that plays after them. Their popups appear when that track starts.
-    removedBefore: new Map(),
-    removedLast: [],
-    lastAllowedKey: null,
-    // Right after a new artist or playlist starts, Spotify still reports the previous queue.
-    hasQueue: false,
+    // Blocked tracks that will not be heard, by the track that plays before them. Their popups appear when playback
+    // passes them.
+    passedAfter: new Map(),
+    // Which track follows which one in the queue.
+    nextAfter: new Map(),
+    isShuffled: SpotifyPlayer.isShuffled(),
     hasAllowed: false,
-    isLooping: false,
-    stopped: false,
   };
 }
 
-// Skips blocked tracks. Upcoming ones are removed from the queue before they start, so they are never heard. A blocked
-// track that is already playing is skipped at once.
+// Skips blocked tracks in two ways that never run at the same time:
+// - Upcoming ones are removed from the queue, so they are never heard. This never changes what is playing.
+// - One that is already playing is skipped with a single jump to the next allowed track.
 export class Skipping {
   static session = createSession(null);
+  static previousTrack = null;
+  // The last track that was playing although it's blocked.
   static handledTrack = null;
-  static skippedAt = 0;
-  static isSearching = false;
+  // The blocked track on which Basify paused, because nothing else can be played.
+  static stoppedTrack = null;
+  static isSkipping = false;
+  static cancelClean = null;
   static cleaning = null;
-  static cleanAgain = false;
 
   static start() {
     NowPlaying.judged.on(Skipping.check);
     NowPlaying.started.on(Skipping.trackStarted);
     SpotifyQueue.start();
-    SpotifyQueue.changed.on(() => {
-      Skipping.session.hasQueue = true;
-      Skipping.clean();
+    SpotifyQueue.changed.on(Skipping.clean);
+    // Spotify builds a new queue after a play command, and nothing was skipped on the way to the chosen track.
+    SpotifyQueue.playStarted.on(() => {
+      Skipping.session = createSession(null);
     });
     ArtistStore.changed.on(Skipping.clean);
     DistributorList.changed.on(Skipping.reset);
@@ -70,15 +75,9 @@ export class Skipping {
   }
 
   static reset() {
-    const { removedBefore, removedLast, lastAllowedKey } = Skipping.session;
-    Skipping.session = {
-      ...createSession(SpotifyPlayer.getContextUri()),
-      hasQueue: true,
-      removedBefore,
-      removedLast,
-      lastAllowedKey,
-    };
+    Skipping.session = createSession(SpotifyPlayer.getContextUri());
     Skipping.handledTrack = null;
+    Skipping.stoppedTrack = null;
     Skipping.clean();
     if (NowPlaying.verdict) Skipping.check(NowPlaying.verdict);
   }
@@ -88,64 +87,73 @@ export class Skipping {
   }
 
   static trackStarted(track) {
+    SpotifyQueue.expectChange();
+    const previous = Skipping.previousTrack;
+    Skipping.previousTrack = track;
+    // Skips in a row belong together. A track that was allowed to play ends the row.
+    if (!previous || Skipping.handledTrack !== previous) Popups.endRun();
+    if (previous) Skipping.showPassed(previous, track);
+
     const contextUri = SpotifyPlayer.getContextUri();
     if (contextUri !== Skipping.session.contextUri) Skipping.session = createSession(contextUri);
-    const removed = Skipping.session.removedBefore.get(keyOf(track));
-    if (removed) {
-      Skipping.session.removedBefore.delete(keyOf(track));
-      for (const verdict of removed) Popups.showSkip(verdict);
-    }
     Skipping.clean();
+  }
+
+  // Only when playback went from one track to the one after it. After any other change nothing was skipped.
+  static showPassed(previous, track) {
+    const { passedAfter, nextAfter } = Skipping.session;
+    const passed = passedAfter.get(keyOf(previous));
+    if (!passed || nextAfter.get(keyOf(previous)) !== track.uri) return;
+    passedAfter.delete(keyOf(previous));
+    passed.filter((verdict) => verdict.shouldSkip()).forEach(Popups.showSkip);
   }
 
   // Runs whenever something new is known about the playing track.
   static check(verdict) {
     const { track } = verdict;
     if (!verdict.shouldSkip()) {
-      if (verdict.complete && Skipping.handledTrack !== track) {
-        Skipping.handledTrack = track;
-        Skipping.session.hasAllowed = true;
-        Popups.endRun();
-      }
+      if (verdict.complete) Skipping.session.hasAllowed = true;
       return;
     }
-    if (!SpotifyPlayer.isCurrentTrack(track.uri) || !SpotifyPlayer.isPlayingHere() || Skipping.isSearching) return;
-    if (Skipping.handledTrack === track && Skipping.session.stopped) {
-      Skipping.stop();
-      return;
-    }
+    if (Skipping.isSkipping || !SpotifyPlayer.isCurrentTrack(track.uri) || !SpotifyPlayer.isPlayingHere()) return;
     if (Skipping.handledTrack !== track) {
       Skipping.handledTrack = track;
       Popups.showSkip(verdict);
-    } else if (Date.now() - Skipping.skippedAt < RETRY_SKIP_MS) {
+    } else if (Skipping.stoppedTrack === track) {
+      Skipping.stop(track);
       return;
     }
-    Skipping.skippedAt = Date.now();
     Skipping.skip(track);
   }
 
+  // Nothing else touches playback or the queue until Spotify has left the blocked track.
   static async skip(track) {
-    const [next] = SpotifyQueue.getUpcoming();
-    if (next && Skipping.canPlay(next)) {
-      SpotifyPlayer.next();
-      return;
-    }
-    // Nothing allowed comes directly after this track. Playback stays paused while looking further.
-    Skipping.isSearching = true;
+    Skipping.isSkipping = true;
     try {
-      SpotifyPlayer.pause();
-      const allowed = await Skipping.findAllowed(track);
+      let target = Skipping.findAllowed(track);
+      const isSearching = !target;
+      if (isSearching) {
+        // Playback stays paused while looking further.
+        SpotifyPlayer.pause();
+        target = await Skipping.search(track);
+      }
       if (!Skipping.isStillPlaying(track)) return;
-      if (!allowed) {
-        Skipping.stop();
+      if (!target) {
+        Skipping.stop(track);
         return;
       }
-      if (SpotifyQueue.canRemove) SpotifyPlayer.next();
-      else await SpotifyQueue.jumpTo(allowed);
-      await sleep(150);
-      SpotifyPlayer.resume();
+      Skipping.rememberPassed(track, target);
+      const left = Skipping.waitUntilLeft(track);
+      await SpotifyQueue.jumpTo(target);
+      await left;
+      if (isSearching) SpotifyPlayer.resume();
+    } catch (error) {
+      console.error("[Basify] The track could not be skipped:", error);
     } finally {
-      Skipping.isSearching = false;
+      Skipping.isSkipping = false;
+      Skipping.clean();
+      // The next track may be blocked as well.
+      if (Skipping.stoppedTrack !== track) Skipping.checkAgain();
     }
   }
 
@@ -155,101 +163,128 @@ export class Skipping {
     return !TrackAnalyzer.peek(track).shouldSkip();
   }
 
-  static async findAllowed(track) {
+  static findAllowed(track) {
+    return SpotifyQueue.getUpcoming(track).find(Skipping.canPlay) || null;
+  }
+
+  // Spotify only lists the next tracks. While all of them are blocked, removing them brings the ones after them.
+  static async search(track) {
     const deadline = Date.now() + SEARCH_TIMEOUT_MS;
-    const seen = new Set();
-    let lastNewAt = Date.now();
     while (Date.now() < deadline && Skipping.isStillPlaying(track)) {
-      await Skipping.clean();
-      const upcoming = SpotifyQueue.getUpcoming();
-      const allowed = upcoming.find(Skipping.canPlay);
-      if (allowed && (allowed === upcoming[0] || !SpotifyQueue.canRemove)) return allowed;
-      if (Skipping.session.isLooping || (upcoming.length && !SpotifyQueue.canRemove)) return null;
-      if (upcoming[0]?.isAutoplay) return null;
-      const seenBefore = seen.size;
-      upcoming.forEach((candidate) => seen.add(candidate.uri));
-      if (seen.size > seenBefore) lastNewAt = Date.now();
-      else if (Date.now() - lastNewAt > NO_NEW_TRACKS_MS) return null;
-      const changed = await Skipping.waitForQueue();
-      if (!changed && !SpotifyQueue.getUpcoming().length) return null;
+      const target = Skipping.findAllowed(track);
+      if (target) return target;
+      const upcoming = SpotifyQueue.getUpcoming(track);
+      if (!SpotifyQueue.isComplete(upcoming)) {
+        await SpotifyQueue.waitForChange(QUEUE_CHECK_MS);
+        continue;
+      }
+      if (!upcoming.length || upcoming[0].isAutoplay || Skipping.isRepeating(upcoming)) return null;
+      if (!(await Skipping.removeBlocked(track, upcoming))) return null;
     }
     return null;
   }
 
-  static waitForQueue() {
+  // Everything that comes next was removed before and has come back.
+  static isRepeating(upcoming) {
+    return upcoming.every((track) => Skipping.session.removed.has(keyOf(track)));
+  }
+
+  static isStillPlaying(track) {
+    return NowPlaying.track === track;
+  }
+
+  static waitUntilLeft(track) {
     return new Promise((resolve) => {
-      const finish = (changed) => {
+      const finish = () => {
         cancelTimer();
         stopListening();
-        resolve(changed);
+        resolve();
       };
-      const cancelTimer = runAfter(QUEUE_REFILL_MS, () => finish(false));
-      const stopListening = SpotifyQueue.changed.on(() => finish(true));
+      const cancelTimer = runAfter(SKIP_TIMEOUT_MS, finish);
+      const stopListening = NowPlaying.started.on(() => {
+        if (NowPlaying.track !== track) finish();
+      });
     });
   }
 
-  // Spotify sometimes reports the same track twice, so its ID is compared.
-  static isStillPlaying(track) {
-    return NowPlaying.track?.uri === track.uri;
-  }
-
-  static stop() {
-    Skipping.handledTrack = NowPlaying.track;
-    Skipping.session.stopped = true;
+  static stop(track) {
+    Skipping.stoppedTrack = track;
     SpotifyPlayer.pause();
     Popups.showNothingToPlay();
     // Spotify can ignore a pause that arrives while it is still starting a track.
     runAfter(PAUSE_CHECK_MS, () => {
-      if (NowPlaying.track === Skipping.handledTrack && Skipping.session.stopped && SpotifyPlayer.isPlayingHere()) {
-        SpotifyPlayer.pause();
-      }
+      const isStopped = Skipping.stoppedTrack === track && Skipping.isStillPlaying(track);
+      if (isStopped && SpotifyPlayer.isPlayingHere()) SpotifyPlayer.pause();
     });
   }
 
-  // Removes blocked tracks from the queue. Calls that arrive meanwhile are combined into one more pass.
+  // Checks the queue once nothing has changed for a moment.
   static clean() {
-    Skipping.cleanAgain = true;
-    Skipping.cleaning ??= (async () => {
-      while (Skipping.cleanAgain) {
-        Skipping.cleanAgain = false;
-        await Skipping.cleanOnce();
+    Skipping.cancelClean?.();
+    Skipping.cancelClean = runAfter(CLEAN_DELAY_MS, () => {
+      Skipping.cancelClean = null;
+      if (Skipping.cleaning) {
+        Skipping.cleaning.then(Skipping.clean);
+        return;
       }
-    })()
-      .catch((error) => console.error("[Basify] The play queue could not be checked:", error))
-      .finally(() => {
-        Skipping.cleaning = null;
-      });
-    return Skipping.cleaning;
+      Skipping.cleaning = Skipping.cleanOnce()
+        .catch((error) => console.error("[Basify] The play queue could not be checked:", error))
+        .finally(() => {
+          Skipping.cleaning = null;
+        });
+    });
   }
 
   static async cleanOnce() {
-    if (!Settings.get().skipEnabled || !SpotifyPlayer.isThisDevice()) return;
+    // A blocked track that is playing gets skipped first. Cleaning continues afterwards.
+    if (Skipping.isSkipping || !Settings.get().skipEnabled || !SpotifyPlayer.isThisDevice()) return;
+    const current = SpotifyPlayer.getCurrentTrack();
+    const upcoming = current ? SpotifyQueue.getUpcoming(current) : [];
+    if (!upcoming.length) return;
+
     const { session } = Skipping;
-    const verdicts = SpotifyQueue.getUpcoming().map((track) => TrackAnalyzer.peek(track));
+    if (session.isShuffled !== SpotifyPlayer.isShuffled()) {
+      session.isShuffled = !session.isShuffled;
+      session.passedAfter.clear();
+    }
+    session.nextAfter.set(keyOf(current), upcoming[0].uri);
+    const verdicts = upcoming.map((track) => TrackAnalyzer.peek(track));
     Skipping.loadUnknown(session, verdicts);
-
-    const present = new Set(verdicts.map(({ track }) => keyOf(track)));
-    for (const key of session.removed) if (!present.has(key)) session.gone.add(key);
-
-    const blocked = verdicts.filter((verdict) => verdict.shouldSkip());
-    if (
-      session.hasQueue &&
-      verdicts.some((verdict) => verdict.complete && !verdict.track.isAutoplay && !verdict.shouldSkip())
-    ) {
+    if (verdicts.some((verdict) => verdict.complete && !verdict.track.isAutoplay && !verdict.shouldSkip())) {
       session.hasAllowed = true;
     }
-    // Everything that comes next was removed before and has come back, and nothing was ever allowed.
-    session.isLooping =
-      !session.hasAllowed &&
-      blocked.length > 0 &&
-      blocked.length === verdicts.length &&
-      blocked.every(({ track }) => session.gone.has(keyOf(track)));
-    if (!blocked.length || session.isLooping) return;
+    if (!SpotifyQueue.isComplete(upcoming)) {
+      runAfter(PREVIEW_TIMEOUT_MS, Skipping.clean);
+      return;
+    }
+    let count = Skipping.countRemovable(verdicts);
+    // When nothing allowed is left, everything can go, unless it only comes back.
+    if (!count && !Skipping.isRepeating(upcoming)) count = upcoming.length;
+    await Skipping.removeBlocked(current, upcoming.slice(0, count));
+  }
 
-    for (const { track } of blocked) getCoverColor(track.imageUrl);
-    if (!(await SpotifyQueue.remove(blocked.map(({ track }) => track)))) return;
-    for (const { track } of blocked) session.removed.add(keyOf(track));
-    if (session === Skipping.session) Skipping.rememberRemoved(session, verdicts);
+  // After a change Spotify only keeps the start of the queue and fills it up again after the last kept track. Blocked
+  // tracks after that one would come back, so they are removed later, when playback gets closer to them.
+  static countRemovable(verdicts) {
+    let kept = 0;
+    let count = 0;
+    for (let i = 0; i < verdicts.length && kept < KEPT_TRACKS; i++) {
+      if (verdicts[i].shouldSkip()) continue;
+      kept += 1;
+      count = i + 1;
+    }
+    return count;
+  }
+
+  static async removeBlocked(current, upcoming) {
+    const { session } = Skipping;
+    const blocked = upcoming.filter((track) => TrackAnalyzer.peek(track).shouldSkip());
+    if (!blocked.length) return false;
+    for (const { imageUrl } of blocked) getCoverColor(imageUrl);
+    if (!(await SpotifyQueue.remove(blocked, current))) return false;
+    for (const track of blocked) session.removed.add(keyOf(track));
+    Skipping.rememberRemoved(session, current, upcoming, new Set(blocked));
+    return true;
   }
 
   static loadUnknown(session, verdicts) {
@@ -258,35 +293,51 @@ export class Skipping {
       .map(({ track }) => track);
     if (!unknown.length) return;
     for (const { uri } of unknown) session.requested.add(uri);
-    const load = (tracks, priority) =>
-      tracks.length && TrackAnalyzer.load(tracks, { priority, onProgress: Skipping.clean });
+    const onProgress = () => {
+      // The answer about the playing track can arrive with the answers about the next ones.
+      if (NowPlaying.verdict && !NowPlaying.verdict.complete) NowPlaying.judge();
+      Skipping.clean();
+    };
+    const load = (tracks, priority) => tracks.length && TrackAnalyzer.load(tracks, { priority, onProgress });
     load(unknown.slice(0, URGENT_TRACKS), Priority.playing);
     load(unknown.slice(URGENT_TRACKS), Priority.visible);
   }
 
-  static rememberRemoved(session, verdicts) {
-    // Spotify can report the old queue again right after a removal, so a track may already be remembered.
-    const isRemovedNow = new Set(verdicts.filter((verdict) => verdict.shouldSkip()).map(({ track }) => keyOf(track)));
-    const withoutRepeats = (removed) => removed.filter(({ track }) => !isRemovedNow.has(keyOf(track)));
-    for (const [key, removed] of session.removedBefore) session.removedBefore.set(key, withoutRepeats(removed));
-    session.removedLast = withoutRepeats(session.removedLast);
+  static rememberRemoved(session, current, upcoming, blocked) {
+    let before = keyOf(current);
+    for (const track of upcoming) {
+      const key = keyOf(track);
+      if (blocked.has(track)) {
+        // Tracks that were removed after this one now follow the track before it.
+        Skipping.addPassed(session, before, [TrackAnalyzer.peek(track), ...(session.passedAfter.get(key) || [])]);
+        session.passedAfter.delete(key);
+        continue;
+      }
+      session.nextAfter.set(before, track.uri);
+      before = key;
+    }
+  }
 
-    const lastAllowedIndex = verdicts.findIndex(({ track }) => keyOf(track) === session.lastAllowedKey);
-    let removed = [];
-    verdicts.forEach((verdict, index) => {
-      // Tracks removed from the end of the earlier queue belong right after its last allowed track.
-      if (index === lastAllowedIndex + 1) removed = [...session.removedLast, ...removed];
-      if (verdict.shouldSkip()) {
-        removed.push(verdict);
-        return;
-      }
-      const key = keyOf(verdict.track);
-      if (removed.length) {
-        session.removedBefore.set(key, [...(session.removedBefore.get(key) || []), ...removed]);
-        removed = [];
-      }
-      session.lastAllowedKey = key;
-    });
-    session.removedLast = removed;
+  // A jump from a blocked track passes the blocked tracks between it and the allowed one.
+  static rememberPassed(track, target) {
+    const { session } = Skipping;
+    const upcoming = SpotifyQueue.getUpcoming(track);
+    const passed = upcoming.slice(
+      0,
+      upcoming.findIndex((candidate) => keyOf(candidate) === keyOf(target)),
+    );
+    Skipping.addPassed(
+      session,
+      keyOf(track),
+      passed.map((candidate) => TrackAnalyzer.peek(candidate)),
+    );
+    session.nextAfter.set(keyOf(track), target.uri);
+  }
+
+  // Every track is counted once, even if Spotify put it back into the queue.
+  static addPassed(session, key, verdicts) {
+    const passed = new Map((session.passedAfter.get(key) || []).map((verdict) => [keyOf(verdict.track), verdict]));
+    for (const verdict of verdicts) passed.set(keyOf(verdict.track), verdict);
+    if (passed.size) session.passedAfter.set(key, [...passed.values()]);
   }
 }

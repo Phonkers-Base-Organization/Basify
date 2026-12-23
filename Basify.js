@@ -194,10 +194,15 @@
 		250
 	];
 	var POPUP_MODES = [
-		"grouped",
-		"stack",
-		"summary"
+		"optimised",
+		"singular",
+		"combined"
 	];
+	var OLD_POPUP_MODES = {
+		grouped: "optimised",
+		stack: "singular",
+		summary: "combined"
+	};
 	function createDefaults() {
 		return {
 			enabled: true,
@@ -207,10 +212,9 @@
 			skipWarningArtists: false,
 			skipUnknownArtists: false,
 			popupEnabled: true,
-			popupMode: "grouped",
+			popupMode: "optimised",
 			popupDurationMs: 3500,
 			visibleToastLimit: 10,
-			popupsPerRun: 10,
 			emojiFlags: true,
 			formatNowPlayingBar: true,
 			formatNowPlayingArtistName: true,
@@ -230,11 +234,11 @@
 		const settings = { ...defaults };
 		for (const key of Object.keys(defaults)) if (typeof candidate?.[key] === typeof defaults[key]) settings[key] = candidate[key];
 		if (!["en", "uk"].includes(settings.locale)) settings.locale = defaults.locale;
+		settings.popupMode = OLD_POPUP_MODES[settings.popupMode] || settings.popupMode;
 		if (!POPUP_MODES.includes(settings.popupMode)) settings.popupMode = defaults.popupMode;
 		if (!STORAGE_LIMITS_MB.includes(settings.storageLimitMb)) settings.storageLimitMb = defaults.storageLimitMb;
 		settings.popupDurationMs = clampInteger(settings.popupDurationMs, 1e3, 6e4, defaults.popupDurationMs);
 		settings.visibleToastLimit = clampInteger(settings.visibleToastLimit, 1, 10, 10);
-		settings.popupsPerRun = clampInteger(settings.popupsPerRun, 1, settings.visibleToastLimit, settings.visibleToastLimit);
 		return settings;
 	}
 	var Settings = class Settings {
@@ -801,6 +805,7 @@
 		pageHeader: ".main-entityHeader-container",
 		pageHeaderText: ".main-entityHeader-headerText",
 		pageHeaderTitle: ".main-entityHeader-title",
+		pageHeaderImage: "[data-testid=\"background-image\"]",
 		artistLink: "a[href^=\"/artist/\"]",
 		albumLink: "a[href^=\"/album/\"]"
 	};
@@ -969,14 +974,12 @@
 			openSettings: "Open settings",
 			close: "Close",
 			popupMode: "Popup style",
-			popupModeDescription: "Grouped merges long runs of skips into one list. Stack shows every popup. Summary always uses one list.",
+			popupModeDescription: "Optimised merges skips in a row into one list when there are more than the visible popup limit. Singular shows a popup for every track. Combined always uses one list.",
 			popupModes: {
-				grouped: "Grouped",
-				stack: "Stack",
-				summary: "Summary"
+				optimised: "Optimised",
+				singular: "Singular",
+				combined: "Combined"
 			},
-			popupsPerRun: "Popups per skip run",
-			popupsPerRunDescription: "When more tracks than this are skipped in a row, their popups merge into one list. Can't be higher than the visible popup limit.",
 			rating: {
 				good: "Good",
 				mild: "Mild",
@@ -1096,14 +1099,12 @@
 			openSettings: "Відкрити налаштування",
 			close: "Закрити",
 			popupMode: "Стиль сповіщень",
-			popupModeDescription: "«Групи» обʼєднують довгі серії пропусків в один список. «Стос» показує кожне сповіщення. «Підсумок» завжди використовує один список.",
+			popupModeDescription: "«Оптимізовані» обʼєднують пропуски поспіль в один список, коли їх більше за ліміт видимих сповіщень. «Окремі» показують кожен трек у своєму сповіщенні. «Обʼєднані» завжди використовують один список.",
 			popupModes: {
-				grouped: "Групи",
-				stack: "Стос",
-				summary: "Підсумок"
+				optimised: "Оптимізовані",
+				singular: "Окремі",
+				combined: "Обʼєднані"
 			},
-			popupsPerRun: "Сповіщень за серію пропусків",
-			popupsPerRunDescription: "Якщо поспіль пропущено більше треків, їхні сповіщення обʼєднуються в один список. Не може перевищувати ліміт видимих сповіщень.",
 			rating: {
 				good: "Добре",
 				mild: "Помірно",
@@ -1193,6 +1194,7 @@
 			icon: crownSvg,
 			badgeColor: "#264b61",
 			nameColor: "#4aa3df",
+			glowColor: "#4aa3df",
 			shape: "crown"
 		},
 		base: {
@@ -1200,6 +1202,8 @@
 			icon: starSvg,
 			badgeColor: "#553995",
 			nameColor: "#8f6cff",
+			glowColor: "#8f6cff",
+			sidebarNameColor: "#b7a0ff",
 			shape: "star"
 		},
 		approved: {
@@ -1207,6 +1211,7 @@
 			icon: thumbsUpSvg,
 			badgeColor: "#23593e",
 			nameColor: "#1ed760",
+			glowColor: "#1ed760",
 			shape: "circle"
 		},
 		warning: {
@@ -1214,6 +1219,7 @@
 			icon: warningSvg,
 			badgeColor: "#77471e",
 			nameColor: "#f5c542",
+			glowColor: "#f5c542",
 			shape: "triangle"
 		},
 		blocked: {
@@ -1221,6 +1227,7 @@
 			icon: banSvg,
 			badgeColor: "#723433",
 			nameColor: "#ff4d4d",
+			glowColor: "#ff4d4d",
 			shape: "square"
 		},
 		unknown: {
@@ -1228,6 +1235,8 @@
 			icon: unknownSvg,
 			badgeColor: "#2f2f2f",
 			nameColor: "#b3b3b3",
+			glowColor: "#b3b3b3",
+			sidebarNameColor: "#c4c4c4",
 			shape: "world"
 		},
 		noInfo: {
@@ -1235,6 +1244,8 @@
 			icon: unknownSvg,
 			badgeColor: "#2f2f2f",
 			nameColor: "#8a8a8a",
+			glowColor: "#8a8a8a",
+			sidebarNameColor: "#c4c4c4",
 			shape: "world"
 		},
 		blockedDistributor: {
@@ -1242,6 +1253,7 @@
 			icon: banSvg,
 			badgeColor: "#723433",
 			nameColor: "#ff4d4d",
+			glowColor: "#ff4d4d",
 			shape: "square"
 		}
 	};
@@ -1334,6 +1346,8 @@
 	// src/ui/ArtistHeader.js
 	var SECTION_CLASS = "basify-artist-info";
 	var TITLE_CLASS = "basify-artist-title";
+	var HEADER_HEIGHT = "--basify-header-height";
+	var TITLE_HEIGHT = "calc(clamp(128px, 128px + (var(--main-view-grid-width, 100cqw) - 600px) / 424 * 104, 232px) - 56px)";
 	var ArtistHeaderRenderer = class ArtistHeaderRenderer {
 		static resizeObserver = null;
 		static render(headerText, artist, signature) {
@@ -1353,19 +1367,22 @@
 			section.appendChild(row);
 			if (current) current.replaceWith(section);
 			else headerText.appendChild(section);
-			ArtistHeaderRenderer.watchWidth(section, row);
+			ArtistHeaderRenderer.watchSize(section, row, headerText.closest(Selectors.pageHeader));
 			ArtistHeaderRenderer.linkTitle(headerText.querySelector(Selectors.pageHeaderTitle), artist);
 		}
-		static watchWidth(section, row) {
+		static watchSize(section, row, header) {
 			ArtistHeaderRenderer.resizeObserver?.disconnect();
 			ArtistHeaderRenderer.resizeObserver = new ResizeObserver(() => {
 				row.classList.remove("is-stacked");
 				row.classList.toggle("is-stacked", row.scrollWidth > section.clientWidth);
+				document.documentElement.style.setProperty(HEADER_HEIGHT, `${header.offsetHeight}px`);
 			});
 			ArtistHeaderRenderer.resizeObserver.observe(section);
+			ArtistHeaderRenderer.resizeObserver.observe(header);
 		}
 		static remove() {
 			ArtistHeaderRenderer.resizeObserver?.disconnect();
+			document.documentElement.style.removeProperty(HEADER_HEIGHT);
 			document.querySelectorAll(`.${SECTION_CLASS}`).forEach((element) => element.remove());
 			for (const title of document.querySelectorAll(`.${TITLE_CLASS}`)) {
 				title.classList.remove(TITLE_CLASS);
@@ -1394,7 +1411,10 @@
 			injectStyles("basify-artist-header-style", `
       ${getGrowingHeaderCss(`.${SECTION_CLASS}`)}
       .${SECTION_CLASS} { container: basify-artist / inline-size; width: 100%; margin: 6px 0; --basify-badge-size: 14px; }
-      .basify-artist-info-row { --basify-badge-size: clamp(12px, 2.4cqi, 16px); display: flex; align-items: stretch; gap: 12px; }
+      .basify-artist-info-row { --basify-badge-size: clamp(var(--encore-text-size-smaller, 14px), 2.4cqi, 16px); display: flex; align-items: stretch; gap: 12px; }
+      ${Selectors.mainView}:has(.${SECTION_CLASS}) div:has(> ${Selectors.pageHeaderImage}) { height: var(${HEADER_HEIGHT}, 40vh) !important; }
+      .${TITLE_CLASS}, .${TITLE_CLASS} > * { overflow-wrap: normal !important; word-break: normal !important; }
+      .${TITLE_CLASS} > * { max-height: ${TITLE_HEIGHT} !important; }
       .basify-artist-countries, .basify-artist-badges { display: flex; align-items: center; gap: 6px 8px; }
       .basify-artist-divider { width: 1px; min-height: 24px; background: rgba(255, 255, 255, 0.35); }
       .basify-artist-info-row:not(.is-stacked) > * { flex: 0 0 auto; flex-wrap: nowrap; }
@@ -1888,10 +1908,17 @@
 	var SpotifyPlayer = class SpotifyPlayer {
 		static getCurrentTrack() {
 			const item = Spicetify.Player.data?.item;
-			return item?.uri?.startsWith("spotify:track:") ? toTrack(item) : null;
+			if (!item?.uri?.startsWith("spotify:track:")) return null;
+			return {
+				...toTrack(item),
+				playbackId: Spicetify.Player.data.playbackId
+			};
 		}
 		static isCurrentTrack(uri) {
 			return Spicetify.Player.data?.item?.uri === uri;
+		}
+		static isShuffled() {
+			return Boolean(Spicetify.Player.data?.shuffle);
 		}
 		static getContextUri() {
 			return Spicetify.Player.data?.context?.uri || null;
@@ -1902,9 +1929,6 @@
 		}
 		static isPlayingHere() {
 			return SpotifyPlayer.isThisDevice() && Spicetify.Player.isPlaying();
-		}
-		static next() {
-			Spicetify.Player.next();
 		}
 		static pause() {
 			Spicetify.Player.pause();
@@ -2021,8 +2045,14 @@
     `);
 		}
 	};
+	// src/ui/glow.js
+	var createGlowColor = (percent) => `color-mix(in srgb, var(--basify-glow-color) ${percent}%, transparent)`;
+	var EDGE_GLOW = `inset 0 0 24px ${createGlowColor(45)}`;
 	// src/ui/NowPlayingBarTheme.js
 	var OVERLAY_CLASS = "basify-bar-theme";
+	var LENGTH = "180px";
+	var createEndLight = (side) => `radial-gradient(110px 100% at ${side} center, ${createGlowColor(35)}, transparent)`;
+	var MASK = `linear-gradient(90deg, #000000, transparent ${LENGTH}, transparent calc(100% - ${LENGTH}), #000000)`;
 	var NowPlayingBarTheme = class NowPlayingBarTheme {
 		static apply(theme) {
 			const bar = document.querySelector(Selectors.nowPlayingBar);
@@ -2040,15 +2070,18 @@
 				bar.prepend(overlay);
 			}
 			overlay.dataset.status = theme;
-			overlay.style.setProperty("--basify-theme-color", getStatus(theme).badgeColor);
+			overlay.style.setProperty("--basify-glow-color", getStatus(theme).glowColor);
 		}
 		static injectStyles() {
 			injectStyles("basify-bar-theme-style", `
       ${Selectors.nowPlayingBar} { position: relative; isolation: isolate; overflow: hidden; }
-      .${OVERLAY_CLASS} { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0.82; mix-blend-mode: screen; contain: strict; background: radial-gradient(circle at left center, color-mix(in srgb, var(--basify-theme-color) 95%, transparent) 0%, color-mix(in srgb, var(--basify-theme-color) 75%, transparent) 8%, transparent 22%), radial-gradient(circle at right center, color-mix(in srgb, var(--basify-theme-color) 95%, transparent) 0%, color-mix(in srgb, var(--basify-theme-color) 75%, transparent) 8%, transparent 22%), linear-gradient(90deg, color-mix(in srgb, var(--basify-theme-color) 45%, transparent) 0%, transparent 28%, transparent 72%, color-mix(in srgb, var(--basify-theme-color) 45%, transparent) 100%); }
+      .${OVERLAY_CLASS} {
+        position: absolute; inset: 0; z-index: 0; pointer-events: none; contain: strict; border-radius: 8px;
+        background: ${createEndLight("left")}, ${createEndLight("right")};
+        box-shadow: ${EDGE_GLOW};
+        -webkit-mask-image: ${MASK}; mask-image: ${MASK};
+      }
       ${Selectors.nowPlayingBar} > :not(.${OVERLAY_CLASS}) { position: relative; z-index: 1; }
-      .${OVERLAY_CLASS}:is([data-status="approved"], [data-status="pride"], [data-status="base"]) { opacity: 0.68; }
-      .${OVERLAY_CLASS}:is([data-status="unknown"], [data-status="noInfo"]) { opacity: 0.58; }
     `);
 		}
 	};
@@ -2057,8 +2090,9 @@
 	var VIDEO_LAYER = `${Selectors.rightSidebarPanel} div:has(> div > div > video)`;
 	var HEADER = `${PANEL} > div:first-child:not(:only-child)`;
 	var HEADER_FADE_PX = 60;
-	var SIDES = "inset 0 0 18px 1px color-mix(in srgb, var(--basify-glow-color) 42%, transparent)";
-	var TOP = "inset 0 26px 34px -18px color-mix(in srgb, var(--basify-glow-color) 60%, transparent)";
+	var GLOW = `${EDGE_GLOW}, inset 0 0 90px 8px ${createGlowColor(30)}`;
+	var HEADER_OVERLAP = "100px";
+	var createNameRules = () => Object.entries(Statuses).filter(([, { sidebarNameColor }]) => sidebarNameColor).map(([label, { sidebarNameColor }]) => `${Selectors.rightSidebar} .basify-artist-name[data-basify-status="${label}"] { --basify-status-color: ${sidebarNameColor} !important; }`).join("\n");
 	var SidebarGlow = class SidebarGlow {
 		static isListening = false;
 		static scroller = null;
@@ -2073,7 +2107,7 @@
 			SidebarGlow.updateScroll();
 			if (root.dataset.basifyGlow === theme) return;
 			root.dataset.basifyGlow = theme;
-			root.style.setProperty("--basify-glow-color", getStatus(theme).nameColor);
+			root.style.setProperty("--basify-glow-color", getStatus(theme).glowColor);
 		}
 		static followScrolling() {
 			if (SidebarGlow.isListening) return;
@@ -2100,16 +2134,15 @@
 			injectStyles("basify-sidebar-glow-style", `
       :root[data-basify-glow] ${PANEL}::before, :root[data-basify-glow] ${VIDEO_LAYER}::after {
         content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 8px;
-        box-shadow: ${SIDES}, ${TOP};
+        box-shadow: ${GLOW};
         -webkit-mask-image: linear-gradient(#000000, transparent 80%); mask-image: linear-gradient(#000000, transparent 80%);
       }
       :root[data-basify-glow] ${HEADER}::before {
-        content: ""; position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; border-radius: 8px 8px 0 0; opacity: var(--basify-sidebar-header, 0);
-        box-shadow: ${SIDES}, ${TOP}; clip-path: inset(0); -webkit-mask-image: linear-gradient(#000000 60%, transparent); mask-image: linear-gradient(#000000 60%, transparent);
+        content: ""; position: absolute; z-index: -1; inset: 0 0 -${HEADER_OVERLAP}; pointer-events: none; border-radius: 8px 8px 0 0; opacity: var(--basify-sidebar-header, 0);
+        box-shadow: ${GLOW}; clip-path: inset(0 0 ${HEADER_OVERLAP});
       }
       :root[data-basify-glow] ${VIDEO_LAYER}::after { inset: var(--basify-sidebar-scroll, 0px) 0 auto; height: min(100%, 100vh - 150px); }
-      ${Selectors.rightSidebar} .basify-artist-name[data-basify-status="base"] { --basify-status-color: #b7a0ff !important; }
-      ${Selectors.rightSidebar} .basify-artist-name:is([data-basify-status="noInfo"], [data-basify-status="unknown"]) { --basify-status-color: #c4c4c4 !important; }
+      ${createNameRules()}
     `);
 		}
 	};
@@ -2133,6 +2166,10 @@
 		}
 		static async update() {
 			const track = SpotifyPlayer.getCurrentTrack();
+			if (track?.playbackId && NowPlaying.track?.playbackId === track.playbackId && NowPlaying.track.uri === track.uri) {
+				NowPlaying.judge();
+				return;
+			}
 			NowPlaying.track = track;
 			if (track) NowPlaying.started.emit(track);
 			NowPlaying.judge();
@@ -2181,33 +2218,66 @@
 	var REMOVE_PART = "Removing tracks from the play queue";
 	var PLAY_PART = "Checking play commands";
 	var TIMEOUT_MS$2 = 5e3;
+	var REPORT_TIMEOUT_MS = 1e3;
+	var PREVIEW_SIZE = 3;
+	var PREVIEW_TIMEOUT_MS = 3e3;
 	var toReference = ({ uri, uid }) => ({
 		uri,
 		uid
 	});
+	var isSame = (track, other) => track.uri === other.uri && (track.uid || null) === (other.uid || null);
 	var SpotifyQueue = class SpotifyQueue {
 		static changed = new Emitter();
-		static canRemove = true;
+		static playStarted = new Emitter();
+		static changedAt = 0;
 		static start() {
-			Spicetify.Platform.PlayerAPI.getEvents().addListener("queue_update", () => SpotifyQueue.changed.emit());
+			Spicetify.Platform.PlayerAPI.getEvents().addListener("queue_update", () => {
+				SpotifyQueue.changedAt = Date.now();
+				SpotifyQueue.changed.emit();
+			});
 		}
-		static getUpcoming() {
-			const { queued = [], nextUp = [] } = Spicetify.Platform.PlayerAPI.getQueue() || {};
+		static expectChange() {
+			SpotifyQueue.changedAt = Date.now();
+		}
+		static getUpcoming(current) {
+			const { current: first, queued = [], nextUp = [] } = Spicetify.Platform.PlayerAPI.getQueue() || {};
+			if (first?.uri !== current.uri) return [];
 			return [...queued, ...nextUp].filter((item) => item?.uri?.startsWith("spotify:track:")).map(toTrack);
 		}
-		static async remove(tracks) {
+		static isComplete(upcoming) {
+			return upcoming.length > PREVIEW_SIZE || Date.now() - SpotifyQueue.changedAt >= 3e3;
+		}
+		static async remove(tracks, current) {
 			try {
-				await withTimeout(Spicetify.Platform.PlayerAPI.removeFromPlayback(tracks.map(toReference)), TIMEOUT_MS$2, "Removal");
-				SpotifyQueue.canRemove = true;
+				await withTimeout(SpotifyQueue.requestRemoval(tracks.map(toReference)), TIMEOUT_MS$2, "Removal");
 				Diagnostics.ok(REMOVE_PART);
 			} catch (error) {
-				SpotifyQueue.canRemove = false;
 				Diagnostics.fail(REMOVE_PART, error);
+				return false;
 			}
-			return SpotifyQueue.canRemove;
+			const deadline = Date.now() + REPORT_TIMEOUT_MS;
+			const isReported = () => !SpotifyQueue.getUpcoming(current).some((track) => tracks.some((removed) => isSame(track, removed)));
+			while (!isReported() && Date.now() < deadline) await SpotifyQueue.waitForChange(deadline - Date.now());
+			return true;
+		}
+		static requestRemoval(references) {
+			const api = Spicetify.Platform.PlayerAPI;
+			if (api._queue?.removeFromPlaybackQueue) return api._queue.removeFromPlaybackQueue(references);
+			return api.removeFromPlayback(references.filter(({ uri }) => !SpotifyPlayer.isCurrentTrack(uri)));
+		}
+		static waitForChange(timeoutMs) {
+			return new Promise((resolve) => {
+				const finish = () => {
+					cancelTimer();
+					stopListening();
+					resolve();
+				};
+				const cancelTimer = runAfter(timeoutMs, finish);
+				const stopListening = SpotifyQueue.changed.on(finish);
+			});
 		}
 		static jumpTo(track) {
-			return Spicetify.Platform.PlayerAPI.skipTo(toReference(track));
+			return Spicetify.Platform.PlayerAPI.skipToNext(toReference(track));
 		}
 		static onPlayCommand({ play, resume }) {
 			try {
@@ -2220,6 +2290,7 @@
 						contextUri: context?.uri || "",
 						track
 					})) event.preventDefault();
+					else SpotifyQueue.playStarted.emit();
 				});
 				Diagnostics.ok(PLAY_PART);
 			} catch (error) {
@@ -2287,11 +2358,16 @@
 	// src/ui/Popups.js
 	var CARD_RADIUS$1 = 12;
 	var CARD_PADDING = 16;
+	var LIST_PADDING = 12;
+	var SCROLLBAR_WIDTH = 6;
+	var LIST_CARD_RADIUS = getInnerRadius(CARD_RADIUS$1, LIST_PADDING);
+	var LIST_CARD_PADDING = 10;
 	var CONTAINER_BOTTOM = 112;
 	var SCREEN_MARGIN$1 = 72;
 	var AFTER_HOVER_MS = 1500;
 	var AFTER_HOVER_STEP_MS = 250;
 	var REMOVE_MS = 200;
+	var FADED_SHARE = .35;
 	var MAX_BRIGHTNESS = 105;
 	var NEUTRAL_COLOR = "rgb(47, 47, 47)";
 	function limitBrightness(color) {
@@ -2317,11 +2393,12 @@
 		return name;
 	}
 	var Popup = class {
-		constructor({ color, draw, isPersistent = false }) {
-			this.element = createElement("div", "basify-popup");
+		constructor({ color, draw, isPersistent = false, isList = false }) {
+			this.element = createElement("div", `basify-popup${isList ? " is-list" : ""}`);
 			this.element.setAttribute("role", "status");
 			this.draw = draw;
 			this.isPersistent = isPersistent;
+			this.isClosed = false;
 			this.timer = null;
 			this.remainingMs = 0;
 			this.startedAt = 0;
@@ -2340,6 +2417,10 @@
 			close.addEventListener("click", () => Popups.remove(this));
 			header.append(createElement("div", "basify-popup-title", title), close);
 			this.element.replaceChildren(header, ...content);
+		}
+		setFaded(isFaded) {
+			this.element.classList.toggle("is-faded", isFaded);
+			this.element.inert = isFaded;
 		}
 		restartTimer(durationMs = Settings.get().popupDurationMs) {
 			this.remainingMs = durationMs;
@@ -2361,8 +2442,7 @@
 		static popups = [];
 		static isHovered = false;
 		static run = {
-			verdicts: [],
-			popups: [],
+			items: [],
 			list: null
 		};
 		static queue = Promise.resolve();
@@ -2383,8 +2463,7 @@
 		static endRun() {
 			Popups.queue = Popups.queue.then(() => {
 				Popups.run = {
-					verdicts: [],
-					popups: [],
+					items: [],
 					list: null
 				};
 			});
@@ -2434,25 +2513,27 @@
 			Popups.add(popup);
 		}
 		static addSkip(item) {
-			const { popupMode, popupsPerRun } = Settings.get();
+			const { popupMode, visibleToastLimit } = Settings.get();
 			const { run } = Popups;
-			run.popups = run.popups.filter((popup) => Popups.popups.includes(popup));
-			if (run.list && !Popups.popups.includes(run.list)) Object.assign(run, {
-				verdicts: [],
+			if (run.list?.isClosed) Object.assign(run, {
+				items: [],
 				list: null
 			});
-			run.verdicts.push(item);
+			run.items = run.items.filter(({ popup }) => !popup?.isClosed);
+			run.items.push(item);
 			if (run.list) {
 				Popups.updateList(run);
 				return;
 			}
-			const isTooMany = popupMode === "grouped" && run.verdicts.length > popupsPerRun;
-			if (popupMode === "summary" || isTooMany) {
+			const isTooMany = popupMode === "optimised" && run.items.length > visibleToastLimit;
+			if (popupMode === "combined" || isTooMany) {
 				Popups.mergeRun();
 				return;
 			}
-			run.popups.push(Popups.add(Popups.createTrackPopup(item, "trackSkipped")));
-			if (popupMode === "grouped" && run.verdicts.length > 1 && !Popups.fitsOnScreen()) Popups.mergeRun();
+			item.popup = Popups.createTrackPopup(item, "trackSkipped");
+			Popups.add(item.popup);
+			const isIncomplete = run.items.some(({ popup }) => !Popups.popups.includes(popup));
+			if (popupMode === "optimised" && isIncomplete) Popups.mergeRun();
 		}
 		static createTrackPopup({ verdict, color }, titleKey) {
 			const reasons = verdict.getSkipReasons();
@@ -2467,18 +2548,20 @@
 		}
 		static mergeRun() {
 			const { run } = Popups;
-			run.popups.forEach((popup) => Popups.remove(popup, false));
-			run.popups = [];
+			for (const item of run.items) {
+				if (item.popup) Popups.remove(item.popup, false);
+				item.popup = null;
+			}
 			const list = createElement("div", "basify-popup-list");
 			const draw = () => {
-				list.replaceChildren(...run.verdicts.map(Popups.createListItem));
+				list.replaceChildren(...run.items.map(Popups.createListItem));
 				return {
-					title: BasifyI18n.t("tracksSkipped", { count: run.verdicts.length }),
+					title: BasifyI18n.t("tracksSkipped", { count: run.items.length }),
 					content: [list]
 				};
 			};
 			run.list = new Popup({
-				color: run.verdicts.at(-1).color,
+				isList: true,
 				draw
 			});
 			Popups.add(run.list);
@@ -2487,14 +2570,13 @@
 		static updateList(run) {
 			const popup = run.list;
 			const list = popup.element.querySelector(".basify-popup-list");
-			list.appendChild(Popups.createListItem(run.verdicts.at(-1)));
-			popup.element.querySelector(".basify-popup-title").textContent = BasifyI18n.t("tracksSkipped", { count: run.verdicts.length });
-			popup.setColor(run.verdicts.at(-1).color);
+			list.appendChild(Popups.createListItem(run.items.at(-1)));
+			popup.element.querySelector(".basify-popup-title").textContent = BasifyI18n.t("tracksSkipped", { count: run.items.length });
 			if (!Popups.isHovered) list.scrollTop = list.scrollHeight;
 			popup.restartTimer();
 		}
 		static createListItem({ verdict, color }) {
-			const item = createElement("div", "basify-popup-item");
+			const item = createElement("div", "basify-popup-card");
 			item.style.setProperty("--basify-cover-color", color ? limitBrightness(color) : NEUTRAL_COLOR);
 			item.append(createTrackName(verdict.track), ...verdict.getSkipReasons().map(createReasonRow));
 			return item;
@@ -2532,17 +2614,25 @@
 				popup.resume();
 			});
 		}
-		static fitsOnScreen() {
-			return Popups.container.scrollHeight <= innerHeight - CONTAINER_BOTTOM - SCREEN_MARGIN$1;
-		}
 		static applyLimit() {
-			const limited = () => Popups.popups.filter((popup) => !popup.isPersistent);
-			while (limited().length > Settings.get().visibleToastLimit) Popups.remove(limited()[0], false);
-			while (limited().length > 1 && !Popups.fitsOnScreen()) Popups.remove(limited()[0], false);
+			const limit = Settings.get().visibleToastLimit;
+			const space = innerHeight - CONTAINER_BOTTOM - SCREEN_MARGIN$1;
+			const limited = Popups.popups.filter((popup) => !popup.isPersistent);
+			while (limited.length > limit + 1) Popups.remove(limited.shift(), false);
+			let isFaded = false;
+			while (limited.length > 1) {
+				const height = Popups.container.scrollHeight;
+				isFaded = limited.length > limit || height > space;
+				if (height - (isFaded ? limited[0].element.offsetHeight * .65 : 0) <= space) break;
+				Popups.remove(limited.shift(), false);
+				isFaded = false;
+			}
+			limited.forEach((popup, index) => popup.setFaded(isFaded && index === 0));
 		}
 		static remove(popup, isAnimated = true) {
 			if (!Popups.popups.includes(popup)) return;
 			clearTimeout(popup.timer);
+			popup.isClosed = isAnimated;
 			Popups.popups = Popups.popups.filter((other) => other !== popup);
 			popup.onClose?.();
 			const removeElement = () => {
@@ -2554,7 +2644,10 @@
 				return;
 			}
 			popup.element.classList.remove("is-visible");
-			setTimeout(removeElement, REMOVE_MS);
+			setTimeout(() => {
+				removeElement();
+				Popups.applyLimit();
+			}, REMOVE_MS);
 		}
 		static applySettings(settings, changedKeys) {
 			if (changedKeys.has("popupEnabled") && !settings.popupEnabled) Popups.popups.filter((popup) => !popup.isPersistent).forEach((popup) => Popups.remove(popup));
@@ -2564,9 +2657,15 @@
 		}
 		static injectStyles() {
 			injectStyles("basify-popups-style", `
-      .basify-popups { position: fixed; right: 24px; bottom: ${CONTAINER_BOTTOM}px; z-index: 9999; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-width: min(440px, calc(100vw - 48px)); pointer-events: none; }
-      .basify-popup { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: 360px; max-width: 100%; padding: ${CARD_PADDING}px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: ${CARD_RADIUS$1}px; background: linear-gradient(180deg, color-mix(in srgb, var(--basify-cover-color) 80%, #101010) 0%, color-mix(in srgb, var(--basify-cover-color) 35%, #101010) 40%, #101010 100%) padding-box; color: #ffffff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: auto; }
+      .basify-popups { position: fixed; right: 24px; bottom: ${CONTAINER_BOTTOM}px; z-index: 99; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-width: min(440px, calc(100vw - 48px)); pointer-events: none; }
+      @property --basify-fade-solid { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+      @property --basify-fade-end { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+      .basify-popup, .basify-popup-card { display: flex; flex-direction: column; border: 1px solid rgba(255, 255, 255, 0.12); background: linear-gradient(180deg, color-mix(in srgb, var(--basify-cover-color) 80%, #101010) 0%, color-mix(in srgb, var(--basify-cover-color) 35%, #101010) 40%, #101010 100%) padding-box; color: #ffffff; }
+      .basify-popup { gap: 10px; box-sizing: border-box; width: 360px; max-width: 100%; padding: ${CARD_PADDING}px; border-radius: ${CARD_RADIUS$1}px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.2s ease, transform 0.2s ease, --basify-fade-solid 0.2s ease, --basify-fade-end 0.2s ease; pointer-events: auto; }
       .basify-popup.is-visible { opacity: 1; transform: none; }
+      .basify-popup.is-faded { --basify-fade-solid: 0%; --basify-fade-end: ${FADED_SHARE * 100}%; -webkit-mask-image: linear-gradient(to top, #000000 var(--basify-fade-solid), transparent var(--basify-fade-end)); mask-image: linear-gradient(to top, #000000 var(--basify-fade-solid), transparent var(--basify-fade-end)); pointer-events: none; }
+      .basify-popup.is-list { padding: ${LIST_PADDING}px; background: linear-gradient(180deg, #2a2a2a, #121212) padding-box; }
+      .basify-popup.is-list > .basify-popup-header { padding: 2px 4px 0; }
       .basify-popup-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .basify-popup-title { color: #e3e8eb; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
       .basify-popup-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px; border: 0; border-radius: 8px; background: transparent; color: #e3e8eb; font-size: 20px; line-height: 1; cursor: pointer; }
@@ -2581,12 +2680,12 @@
       .basify-popup-button { padding: 10px 16px; border: 0; border-radius: ${getInnerRadius(CARD_RADIUS$1, CARD_PADDING)}px; background: #ffffff; color: #101010; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
       .basify-popup-button:hover { background: #e3e8eb; }
       .basify-popup :is(button):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
-      .basify-popup-list { display: flex; flex-direction: column; gap: 14px; max-height: min(320px, 40vh); margin-right: -8px; padding-right: 8px; overflow-y: auto; overscroll-behavior: contain; }
-      .basify-popup-list::-webkit-scrollbar { width: 6px; }
+      .basify-popup-list { display: flex; flex-direction: column; gap: 8px; max-height: min(320px, 40vh); margin-right: -10px; padding-right: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: auto; }
+      .basify-popup-list::-webkit-scrollbar { width: ${SCROLLBAR_WIDTH}px; }
       .basify-popup-list::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
-      .basify-popup-item { display: flex; flex-direction: column; flex: 0 0 auto; gap: 6px; padding-left: 10px; border-left: 3px solid var(--basify-cover-color); }
-      .basify-popup-item .basify-popup-track { font-size: 15px; }
-      .basify-popup-item .basify-popup-reason { padding: 5px 6px 5px 8px; }
+      .basify-popup-card { flex: 0 0 auto; gap: 8px; padding: ${LIST_CARD_PADDING}px; border-radius: ${LIST_CARD_RADIUS}px; }
+      .basify-popup-card .basify-popup-track { font-size: 15px; }
+      .basify-popup-card .basify-popup-reason { padding: 5px 6px 5px 8px; border-radius: ${getInnerRadius(LIST_CARD_RADIUS, LIST_CARD_PADDING)}px; }
       .basify-popup .basify-badge { --basify-badge-size: 12px; }
       @media (prefers-reduced-motion: reduce) { .basify-popup { transition: none; transform: none; } }
     `);
@@ -2652,27 +2751,30 @@
 	];
 	var GREY = "#8a8a8a";
 	var COLOR_POINTS = [
-		[22.5, RED],
-		[57.5, YELLOW],
-		[92.5, GREEN]
+		[27, RED],
+		[45, YELLOW],
+		[70, YELLOW],
+		[88, GREEN]
 	];
+	var GRADIENT_STEP = 2;
 	var ZONES = [
 		{
 			from: 75,
-			textKey: "rating.good",
-			color: GREEN
+			textKey: "rating.good"
 		},
 		{
 			from: 40,
-			textKey: "rating.mild",
-			color: YELLOW
+			textKey: "rating.mild"
 		},
 		{
 			from: 0,
-			textKey: "rating.bad",
-			color: RED
+			textKey: "rating.bad"
 		}
 	];
+	var RADIUS = 40;
+	var STROKE = 10;
+	var ROUND_END = STROKE / 2 / (Math.PI * RADIUS) * 100;
+	var SCALE = 1 + 2 * ROUND_END / 100;
 	var COUNT_DURATION_MS = 700;
 	var toCss = (color) => `rgb(${color.map(Math.round).join(", ")})`;
 	function getArcColor(percent) {
@@ -2680,15 +2782,18 @@
 		for (let i = 1; i < COLOR_POINTS.length; i++) {
 			const [start, from] = COLOR_POINTS[i - 1];
 			const [end, to] = COLOR_POINTS[i];
-			if (percent <= end) return from.map((value, c) => value + (to[c] - value) * (percent - start) / (end - start));
+			if (percent > end) continue;
+			const progress = (percent - start) / (end - start);
+			const share = progress * progress * (3 - 2 * progress);
+			return from.map((value, c) => value + (to[c] - value) * share);
 		}
 		return COLOR_POINTS.at(-1)[1];
 	}
-	function createGradientStops() {
-		return Array.from({ length: 21 }, (_, index) => {
-			const percent = index * 5;
-			return `<stop offset="${((1 - Math.cos(percent / 100 * Math.PI)) / 2).toFixed(4)}" stop-color="${toCss(getArcColor(percent))}"/>`;
-		}).join("");
+	function createGradient() {
+		const toDegrees = (percent) => (percent * SCALE * 1.8).toFixed(2);
+		const stops = [];
+		for (let percent = 0; percent <= 100; percent += GRADIENT_STEP) stops.push(`${toCss(getArcColor(percent))} ${toDegrees(percent)}deg`);
+		return `conic-gradient(from ${(270 - ROUND_END * 1.8).toFixed(2)}deg at 50px 50px, ${stops.join(", ")})`;
 	}
 	var PlaylistGauge = class PlaylistGauge {
 		static rating = null;
@@ -2719,13 +2824,13 @@
 		static createCard() {
 			PlaylistGauge.injectStyles();
 			const card = createElement("div", CARD_CLASS);
-			const arc = `d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke-width="10" stroke-linecap="round" pathLength="100"`;
+			const arc = `d="M 10 50 A ${RADIUS} ${RADIUS} 0 0 1 90 50" fill="none" stroke-width="${STROKE}" stroke-linecap="round" pathLength="100"`;
 			const dial = createElement("div", "basify-gauge-dial");
 			dial.innerHTML = `
       <svg viewBox="0 0 100 56" aria-hidden="true">
-        <defs><linearGradient id="basify-gauge-gradient" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="90" y2="0">${createGradientStops()}</linearGradient></defs>
+        <mask id="basify-gauge-mask"><path class="basify-gauge-fill" ${arc} stroke="#ffffff"/></mask>
         <path ${arc} stroke="#2f2f2f"/>
-        <path class="basify-gauge-fill" ${arc} stroke="url(#basify-gauge-gradient)"/>
+        <g mask="url(#basify-gauge-mask)"><foreignObject width="100" height="56"><div class="basify-gauge-colors"></div></foreignObject></g>
       </svg>`;
 			dial.appendChild(createElement("div", "basify-gauge-percent"));
 			const texts = createElement("div", "basify-gauge-texts");
@@ -2749,9 +2854,7 @@
 				verdict.style.color = GREY;
 				summary.textContent = "";
 			} else {
-				const zone = ZONES.find(({ from }) => rating.percent >= from);
-				verdict.textContent = t(zone.textKey);
-				verdict.style.color = toCss(zone.color);
+				verdict.textContent = t(ZONES.find(({ from }) => rating.percent >= from).textKey);
 				summary.textContent = playlist.loading && rating.checked < rating.total ? t("rating.progress", {
 					checked: rating.checked,
 					total: rating.total
@@ -2766,11 +2869,13 @@
 			cancelAnimationFrame(PlaylistGauge.animation);
 			const fill = card.querySelector(".basify-gauge-fill");
 			const text = card.querySelector(".basify-gauge-percent");
+			const verdict = card.querySelector(".basify-gauge-verdict");
 			const show = (value) => {
 				PlaylistGauge.shownPercent = value;
-				fill.style.strokeDasharray = `${value} 200`;
+				fill.style.strokeDasharray = `${Math.max(.01, value * SCALE - 2 * ROUND_END)} 200`;
 				fill.style.visibility = value > 0 ? "visible" : "hidden";
 				text.textContent = `${Math.floor(value)}%`;
+				if (target !== null) verdict.style.color = toCss(getArcColor(value));
 			};
 			if (target === null) {
 				show(0);
@@ -2812,6 +2917,7 @@
       .${CARD_CLASS} { display: flex; align-items: center; gap: 16px; width: fit-content; max-width: 100%; margin-top: 12px; padding: 12px 16px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: rgba(16, 16, 16, 0.55); box-sizing: border-box; }
       .basify-gauge-dial { position: relative; flex: 0 0 auto; width: 92px; }
       .basify-gauge-dial svg { display: block; width: 100%; }
+      .basify-gauge-colors { width: 100px; height: 56px; background: ${createGradient()}; }
       .basify-gauge-percent { position: absolute; inset: auto 0 -2px; color: #ffffff; font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
       .basify-gauge-texts { min-width: 0; }
       .basify-gauge-verdict { font-size: 16px; font-weight: 700; line-height: 1.3; }
@@ -2949,10 +3055,11 @@
 	// src/controllers/skipping.js
 	var DEVICE_CHECK_MS = 2e3;
 	var SEARCH_TIMEOUT_MS = 1e4;
-	var QUEUE_REFILL_MS = 800;
-	var NO_NEW_TRACKS_MS = 1200;
+	var QUEUE_CHECK_MS = 500;
 	var URGENT_TRACKS = 5;
-	var RETRY_SKIP_MS = 1500;
+	var KEPT_TRACKS = 50;
+	var CLEAN_DELAY_MS = 150;
+	var SKIP_TIMEOUT_MS = 2500;
 	var PAUSE_CHECK_MS = 300;
 	var keyOf = (track) => track.uid || track.uri;
 	function createSession(contextUri) {
@@ -2960,30 +3067,27 @@
 			contextUri,
 			requested: /* @__PURE__ */ new Set(),
 			removed: /* @__PURE__ */ new Set(),
-			gone: /* @__PURE__ */ new Set(),
-			removedBefore: /* @__PURE__ */ new Map(),
-			removedLast: [],
-			lastAllowedKey: null,
-			hasQueue: false,
-			hasAllowed: false,
-			isLooping: false,
-			stopped: false
+			passedAfter: /* @__PURE__ */ new Map(),
+			nextAfter: /* @__PURE__ */ new Map(),
+			isShuffled: SpotifyPlayer.isShuffled(),
+			hasAllowed: false
 		};
 	}
 	var Skipping = class Skipping {
 		static session = createSession(null);
+		static previousTrack = null;
 		static handledTrack = null;
-		static skippedAt = 0;
-		static isSearching = false;
+		static stoppedTrack = null;
+		static isSkipping = false;
+		static cancelClean = null;
 		static cleaning = null;
-		static cleanAgain = false;
 		static start() {
 			NowPlaying.judged.on(Skipping.check);
 			NowPlaying.started.on(Skipping.trackStarted);
 			SpotifyQueue.start();
-			SpotifyQueue.changed.on(() => {
-				Skipping.session.hasQueue = true;
-				Skipping.clean();
+			SpotifyQueue.changed.on(Skipping.clean);
+			SpotifyQueue.playStarted.on(() => {
+				Skipping.session = createSession(null);
 			});
 			ArtistStore.changed.on(Skipping.clean);
 			DistributorList.changed.on(Skipping.reset);
@@ -2995,15 +3099,9 @@
 			if (NowPlaying.verdict) Skipping.check(NowPlaying.verdict);
 		}
 		static reset() {
-			const { removedBefore, removedLast, lastAllowedKey } = Skipping.session;
-			Skipping.session = {
-				...createSession(SpotifyPlayer.getContextUri()),
-				hasQueue: true,
-				removedBefore,
-				removedLast,
-				lastAllowedKey
-			};
+			Skipping.session = createSession(SpotifyPlayer.getContextUri());
 			Skipping.handledTrack = null;
+			Skipping.stoppedTrack = null;
 			Skipping.clean();
 			if (NowPlaying.verdict) Skipping.check(NowPlaying.verdict);
 		}
@@ -3011,166 +3109,208 @@
 			if (NowPlaying.verdict) Skipping.check(NowPlaying.verdict);
 		}
 		static trackStarted(track) {
+			SpotifyQueue.expectChange();
+			const previous = Skipping.previousTrack;
+			Skipping.previousTrack = track;
+			if (!previous || Skipping.handledTrack !== previous) Popups.endRun();
+			if (previous) Skipping.showPassed(previous, track);
 			const contextUri = SpotifyPlayer.getContextUri();
 			if (contextUri !== Skipping.session.contextUri) Skipping.session = createSession(contextUri);
-			const removed = Skipping.session.removedBefore.get(keyOf(track));
-			if (removed) {
-				Skipping.session.removedBefore.delete(keyOf(track));
-				for (const verdict of removed) Popups.showSkip(verdict);
-			}
 			Skipping.clean();
+		}
+		static showPassed(previous, track) {
+			const { passedAfter, nextAfter } = Skipping.session;
+			const passed = passedAfter.get(keyOf(previous));
+			if (!passed || nextAfter.get(keyOf(previous)) !== track.uri) return;
+			passedAfter.delete(keyOf(previous));
+			passed.filter((verdict) => verdict.shouldSkip()).forEach(Popups.showSkip);
 		}
 		static check(verdict) {
 			const { track } = verdict;
 			if (!verdict.shouldSkip()) {
-				if (verdict.complete && Skipping.handledTrack !== track) {
-					Skipping.handledTrack = track;
-					Skipping.session.hasAllowed = true;
-					Popups.endRun();
-				}
+				if (verdict.complete) Skipping.session.hasAllowed = true;
 				return;
 			}
-			if (!SpotifyPlayer.isCurrentTrack(track.uri) || !SpotifyPlayer.isPlayingHere() || Skipping.isSearching) return;
-			if (Skipping.handledTrack === track && Skipping.session.stopped) {
-				Skipping.stop();
-				return;
-			}
+			if (Skipping.isSkipping || !SpotifyPlayer.isCurrentTrack(track.uri) || !SpotifyPlayer.isPlayingHere()) return;
 			if (Skipping.handledTrack !== track) {
 				Skipping.handledTrack = track;
 				Popups.showSkip(verdict);
-			} else if (Date.now() - Skipping.skippedAt < RETRY_SKIP_MS) return;
-			Skipping.skippedAt = Date.now();
+			} else if (Skipping.stoppedTrack === track) {
+				Skipping.stop(track);
+				return;
+			}
 			Skipping.skip(track);
 		}
 		static async skip(track) {
-			const [next] = SpotifyQueue.getUpcoming();
-			if (next && Skipping.canPlay(next)) {
-				SpotifyPlayer.next();
-				return;
-			}
-			Skipping.isSearching = true;
+			Skipping.isSkipping = true;
 			try {
-				SpotifyPlayer.pause();
-				const allowed = await Skipping.findAllowed(track);
+				let target = Skipping.findAllowed(track);
+				const isSearching = !target;
+				if (isSearching) {
+					SpotifyPlayer.pause();
+					target = await Skipping.search(track);
+				}
 				if (!Skipping.isStillPlaying(track)) return;
-				if (!allowed) {
-					Skipping.stop();
+				if (!target) {
+					Skipping.stop(track);
 					return;
 				}
-				if (SpotifyQueue.canRemove) SpotifyPlayer.next();
-				else await SpotifyQueue.jumpTo(allowed);
-				await sleep(150);
-				SpotifyPlayer.resume();
+				Skipping.rememberPassed(track, target);
+				const left = Skipping.waitUntilLeft(track);
+				await SpotifyQueue.jumpTo(target);
+				await left;
+				if (isSearching) SpotifyPlayer.resume();
+			} catch (error) {
+				console.error("[Basify] The track could not be skipped:", error);
 			} finally {
-				Skipping.isSearching = false;
+				Skipping.isSkipping = false;
+				Skipping.clean();
+				if (Skipping.stoppedTrack !== track) Skipping.checkAgain();
 			}
 		}
 		static canPlay(track) {
 			if (track.isAutoplay && !Skipping.session.hasAllowed) return false;
 			return !TrackAnalyzer.peek(track).shouldSkip();
 		}
-		static async findAllowed(track) {
+		static findAllowed(track) {
+			return SpotifyQueue.getUpcoming(track).find(Skipping.canPlay) || null;
+		}
+		static async search(track) {
 			const deadline = Date.now() + SEARCH_TIMEOUT_MS;
-			const seen = /* @__PURE__ */ new Set();
-			let lastNewAt = Date.now();
 			while (Date.now() < deadline && Skipping.isStillPlaying(track)) {
-				await Skipping.clean();
-				const upcoming = SpotifyQueue.getUpcoming();
-				const allowed = upcoming.find(Skipping.canPlay);
-				if (allowed && (allowed === upcoming[0] || !SpotifyQueue.canRemove)) return allowed;
-				if (Skipping.session.isLooping || upcoming.length && !SpotifyQueue.canRemove) return null;
-				if (upcoming[0]?.isAutoplay) return null;
-				const seenBefore = seen.size;
-				upcoming.forEach((candidate) => seen.add(candidate.uri));
-				if (seen.size > seenBefore) lastNewAt = Date.now();
-				else if (Date.now() - lastNewAt > NO_NEW_TRACKS_MS) return null;
-				if (!await Skipping.waitForQueue() && !SpotifyQueue.getUpcoming().length) return null;
+				const target = Skipping.findAllowed(track);
+				if (target) return target;
+				const upcoming = SpotifyQueue.getUpcoming(track);
+				if (!SpotifyQueue.isComplete(upcoming)) {
+					await SpotifyQueue.waitForChange(QUEUE_CHECK_MS);
+					continue;
+				}
+				if (!upcoming.length || upcoming[0].isAutoplay || Skipping.isRepeating(upcoming)) return null;
+				if (!await Skipping.removeBlocked(track, upcoming)) return null;
 			}
 			return null;
 		}
-		static waitForQueue() {
-			return new Promise((resolve) => {
-				const finish = (changed) => {
-					cancelTimer();
-					stopListening();
-					resolve(changed);
-				};
-				const cancelTimer = runAfter(QUEUE_REFILL_MS, () => finish(false));
-				const stopListening = SpotifyQueue.changed.on(() => finish(true));
-			});
+		static isRepeating(upcoming) {
+			return upcoming.every((track) => Skipping.session.removed.has(keyOf(track)));
 		}
 		static isStillPlaying(track) {
-			return NowPlaying.track?.uri === track.uri;
+			return NowPlaying.track === track;
 		}
-		static stop() {
-			Skipping.handledTrack = NowPlaying.track;
-			Skipping.session.stopped = true;
+		static waitUntilLeft(track) {
+			return new Promise((resolve) => {
+				const finish = () => {
+					cancelTimer();
+					stopListening();
+					resolve();
+				};
+				const cancelTimer = runAfter(SKIP_TIMEOUT_MS, finish);
+				const stopListening = NowPlaying.started.on(() => {
+					if (NowPlaying.track !== track) finish();
+				});
+			});
+		}
+		static stop(track) {
+			Skipping.stoppedTrack = track;
 			SpotifyPlayer.pause();
 			Popups.showNothingToPlay();
 			runAfter(PAUSE_CHECK_MS, () => {
-				if (NowPlaying.track === Skipping.handledTrack && Skipping.session.stopped && SpotifyPlayer.isPlayingHere()) SpotifyPlayer.pause();
+				if (Skipping.stoppedTrack === track && Skipping.isStillPlaying(track) && SpotifyPlayer.isPlayingHere()) SpotifyPlayer.pause();
 			});
 		}
 		static clean() {
-			Skipping.cleanAgain = true;
-			Skipping.cleaning ??= (async () => {
-				while (Skipping.cleanAgain) {
-					Skipping.cleanAgain = false;
-					await Skipping.cleanOnce();
+			Skipping.cancelClean?.();
+			Skipping.cancelClean = runAfter(CLEAN_DELAY_MS, () => {
+				Skipping.cancelClean = null;
+				if (Skipping.cleaning) {
+					Skipping.cleaning.then(Skipping.clean);
+					return;
 				}
-			})().catch((error) => console.error("[Basify] The play queue could not be checked:", error)).finally(() => {
-				Skipping.cleaning = null;
+				Skipping.cleaning = Skipping.cleanOnce().catch((error) => console.error("[Basify] The play queue could not be checked:", error)).finally(() => {
+					Skipping.cleaning = null;
+				});
 			});
-			return Skipping.cleaning;
 		}
 		static async cleanOnce() {
-			if (!Settings.get().skipEnabled || !SpotifyPlayer.isThisDevice()) return;
+			if (Skipping.isSkipping || !Settings.get().skipEnabled || !SpotifyPlayer.isThisDevice()) return;
+			const current = SpotifyPlayer.getCurrentTrack();
+			const upcoming = current ? SpotifyQueue.getUpcoming(current) : [];
+			if (!upcoming.length) return;
 			const { session } = Skipping;
-			const verdicts = SpotifyQueue.getUpcoming().map((track) => TrackAnalyzer.peek(track));
+			if (session.isShuffled !== SpotifyPlayer.isShuffled()) {
+				session.isShuffled = !session.isShuffled;
+				session.passedAfter.clear();
+			}
+			session.nextAfter.set(keyOf(current), upcoming[0].uri);
+			const verdicts = upcoming.map((track) => TrackAnalyzer.peek(track));
 			Skipping.loadUnknown(session, verdicts);
-			const present = new Set(verdicts.map(({ track }) => keyOf(track)));
-			for (const key of session.removed) if (!present.has(key)) session.gone.add(key);
-			const blocked = verdicts.filter((verdict) => verdict.shouldSkip());
-			if (session.hasQueue && verdicts.some((verdict) => verdict.complete && !verdict.track.isAutoplay && !verdict.shouldSkip())) session.hasAllowed = true;
-			session.isLooping = !session.hasAllowed && blocked.length > 0 && blocked.length === verdicts.length && blocked.every(({ track }) => session.gone.has(keyOf(track)));
-			if (!blocked.length || session.isLooping) return;
-			for (const { track } of blocked) getCoverColor(track.imageUrl);
-			if (!await SpotifyQueue.remove(blocked.map(({ track }) => track))) return;
-			for (const { track } of blocked) session.removed.add(keyOf(track));
-			if (session === Skipping.session) Skipping.rememberRemoved(session, verdicts);
+			if (verdicts.some((verdict) => verdict.complete && !verdict.track.isAutoplay && !verdict.shouldSkip())) session.hasAllowed = true;
+			if (!SpotifyQueue.isComplete(upcoming)) {
+				runAfter(PREVIEW_TIMEOUT_MS, Skipping.clean);
+				return;
+			}
+			let count = Skipping.countRemovable(verdicts);
+			if (!count && !Skipping.isRepeating(upcoming)) count = upcoming.length;
+			await Skipping.removeBlocked(current, upcoming.slice(0, count));
+		}
+		static countRemovable(verdicts) {
+			let kept = 0;
+			let count = 0;
+			for (let i = 0; i < verdicts.length && kept < KEPT_TRACKS; i++) {
+				if (verdicts[i].shouldSkip()) continue;
+				kept += 1;
+				count = i + 1;
+			}
+			return count;
+		}
+		static async removeBlocked(current, upcoming) {
+			const { session } = Skipping;
+			const blocked = upcoming.filter((track) => TrackAnalyzer.peek(track).shouldSkip());
+			if (!blocked.length) return false;
+			for (const { imageUrl } of blocked) getCoverColor(imageUrl);
+			if (!await SpotifyQueue.remove(blocked, current)) return false;
+			for (const track of blocked) session.removed.add(keyOf(track));
+			Skipping.rememberRemoved(session, current, upcoming, new Set(blocked));
+			return true;
 		}
 		static loadUnknown(session, verdicts) {
 			const unknown = verdicts.filter(({ complete, track }) => !complete && !session.requested.has(track.uri)).map(({ track }) => track);
 			if (!unknown.length) return;
 			for (const { uri } of unknown) session.requested.add(uri);
+			const onProgress = () => {
+				if (NowPlaying.verdict && !NowPlaying.verdict.complete) NowPlaying.judge();
+				Skipping.clean();
+			};
 			const load = (tracks, priority) => tracks.length && TrackAnalyzer.load(tracks, {
 				priority,
-				onProgress: Skipping.clean
+				onProgress
 			});
 			load(unknown.slice(0, URGENT_TRACKS), Priority.playing);
 			load(unknown.slice(URGENT_TRACKS), Priority.visible);
 		}
-		static rememberRemoved(session, verdicts) {
-			const isRemovedNow = new Set(verdicts.filter((verdict) => verdict.shouldSkip()).map(({ track }) => keyOf(track)));
-			const withoutRepeats = (removed) => removed.filter(({ track }) => !isRemovedNow.has(keyOf(track)));
-			for (const [key, removed] of session.removedBefore) session.removedBefore.set(key, withoutRepeats(removed));
-			session.removedLast = withoutRepeats(session.removedLast);
-			const lastAllowedIndex = verdicts.findIndex(({ track }) => keyOf(track) === session.lastAllowedKey);
-			let removed = [];
-			verdicts.forEach((verdict, index) => {
-				if (index === lastAllowedIndex + 1) removed = [...session.removedLast, ...removed];
-				if (verdict.shouldSkip()) {
-					removed.push(verdict);
-					return;
+		static rememberRemoved(session, current, upcoming, blocked) {
+			let before = keyOf(current);
+			for (const track of upcoming) {
+				const key = keyOf(track);
+				if (blocked.has(track)) {
+					Skipping.addPassed(session, before, [TrackAnalyzer.peek(track), ...session.passedAfter.get(key) || []]);
+					session.passedAfter.delete(key);
+					continue;
 				}
-				const key = keyOf(verdict.track);
-				if (removed.length) {
-					session.removedBefore.set(key, [...session.removedBefore.get(key) || [], ...removed]);
-					removed = [];
-				}
-				session.lastAllowedKey = key;
-			});
-			session.removedLast = removed;
+				session.nextAfter.set(before, track.uri);
+				before = key;
+			}
+		}
+		static rememberPassed(track, target) {
+			const { session } = Skipping;
+			const upcoming = SpotifyQueue.getUpcoming(track);
+			const passed = upcoming.slice(0, upcoming.findIndex((candidate) => keyOf(candidate) === keyOf(target)));
+			Skipping.addPassed(session, keyOf(track), passed.map((candidate) => TrackAnalyzer.peek(candidate)));
+			session.nextAfter.set(keyOf(track), target.uri);
+		}
+		static addPassed(session, key, verdicts) {
+			const passed = new Map((session.passedAfter.get(key) || []).map((verdict) => [keyOf(verdict.track), verdict]));
+			for (const verdict of verdicts) passed.set(keyOf(verdict.track), verdict);
+			if (passed.size) session.passedAfter.set(key, [...passed.values()]);
 		}
 	};
 	// src/controllers/trackRows.js
@@ -3311,7 +3451,7 @@
 		}
 		static shouldCancelResume() {
 			const { track, verdict } = NowPlaying;
-			if (!(Skipping.session.stopped && Skipping.handledTrack === track) || !verdict?.shouldSkip() || !SpotifyPlayer.isThisDevice()) return false;
+			if (!(track && Skipping.stoppedTrack === track) || !verdict?.shouldSkip() || !SpotifyPlayer.isThisDevice()) return false;
 			Popups.showNothingToPlay();
 			return true;
 		}
@@ -3609,13 +3749,24 @@
       .basify-settings-card { overflow: hidden; border-radius: 12px; background: #242424; }
       .basify-settings-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; }
       .basify-settings-row + .basify-settings-row { border-top: 1px solid #333333; }
-      .basify-settings-row.is-disabled { opacity: 0.45; }
+      .basify-settings-row.is-disabled { opacity: 0.45; filter: grayscale(1); }
+      .basify-settings-row.is-disabled > :not(.basify-settings-text) { pointer-events: none; }
       .basify-settings-text { flex: 1 1 220px; min-width: 0; }
       .basify-settings-label { font-weight: 500; line-height: 1.35; }
       .basify-settings-description { margin-top: 2px; color: #b3b3b3; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
       .basify-settings-part { display: flex; align-items: center; gap: 8px; }
       .basify-settings-part::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #1ed760; }
       .basify-settings-part.is-broken::before { background: #ff4d4d; }
+      .basify-diagnostics { interpolate-size: allow-keywords; }
+      .basify-diagnostics summary { display: flex; align-items: center; gap: 8px; width: fit-content; border-radius: 4px; cursor: pointer; list-style: none; }
+      .basify-diagnostics h2 { margin: 0; }
+      .basify-diagnostics summary::after { content: ""; width: 6px; height: 6px; margin-top: -4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.2s ease, margin 0.2s ease; }
+      .basify-diagnostics[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
+      .basify-diagnostics summary:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
+      .basify-diagnostics::details-content { block-size: 0; overflow: clip; transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete; }
+      .basify-diagnostics[open]::details-content { block-size: auto; }
+      .basify-diagnostics .basify-settings-card { margin-top: 8px; }
+      @media (prefers-reduced-motion: reduce) { .basify-diagnostics summary::after, .basify-diagnostics::details-content { transition: none; } }
       .basify-settings-info { display: flex; flex-direction: column; gap: 4px; color: #b3b3b3; font-size: 13px; }
       .basify-settings-info > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
       .basify-settings-info svg { width: 100px; height: auto; }
@@ -3664,11 +3815,11 @@
 		const { useEffect, useState } = Spicetify.React;
 		const [parts, setParts] = useState(() => Diagnostics.list());
 		useEffect(() => Diagnostics.changed.on(() => setParts(Diagnostics.list())), []);
-		return h(Section, { title: t("diagnostics") }, parts.map(({ part, ok, detail }) => h(Row, {
+		return h("details", { className: "basify-diagnostics" }, h("summary", null, h("h2", null, t("diagnostics"))), h("div", { className: "basify-settings-card" }, parts.map(({ part, ok, detail }) => h(Row, {
 			key: part,
 			label: h("div", { className: `basify-settings-part${ok ? "" : " is-broken"}` }, BasifyI18n.partName(part)),
 			description: ok ? null : `${t("notWorking")}: ${detail}`
-		})));
+		}))));
 	}
 	function InfoSection() {
 		const link = (href, text) => h("a", {
@@ -3717,7 +3868,8 @@
 			disabled,
 			onChange: (value) => Settings.update({ [key]: value })
 		}));
-		const withoutPopups = !settings.popupEnabled;
+		const withoutSkipping = !settings.skipEnabled;
+		const withoutPopups = withoutSkipping || !settings.popupEnabled;
 		const content = h("fieldset", {
 			className: "basify-settings-content",
 			disabled: !settings.enabled
@@ -3727,7 +3879,7 @@
 		}, {
 			value: "uk",
 			label: "Українська"
-		}])), h(Section, { title: t("skipping") }, toggle("skipEnabled", "skipTracks")), h(Section, { title: t("skipStatusFilter") }, toggle("skipBlockedArtists", "blocked"), toggle("skipWarningArtists", "warning"), toggle("skipUnknownArtists", "unknown")), h(Section, { title: t("popup") }, toggle("popupEnabled", "showSkipPopup"), choice("popupMode", "popupMode", POPUP_MODES.map((mode) => ({
+		}])), h(Section, { title: t("skipping") }, toggle("skipEnabled", "skipTracks")), h(Section, { title: t("skipStatusFilter") }, toggle("skipBlockedArtists", "blocked", withoutSkipping), toggle("skipWarningArtists", "warning", withoutSkipping), toggle("skipUnknownArtists", "unknown", withoutSkipping)), h(Section, { title: t("popup") }, toggle("popupEnabled", "showSkipPopup", withoutSkipping), choice("popupMode", "popupMode", POPUP_MODES.map((mode) => ({
 			value: mode,
 			label: t(`popupModes.${mode}`)
 		})), withoutPopups), number("popupDurationMs", "popupDuration", {
@@ -3740,10 +3892,6 @@
 			min: 1,
 			max: 10,
 			disabled: withoutPopups
-		}), number("popupsPerRun", "popupsPerRun", {
-			min: 1,
-			max: settings.visibleToastLimit,
-			disabled: withoutPopups || settings.popupMode !== "grouped"
 		})), h(Section, { title: t("nowPlaying") }, toggle("formatNowPlayingBar", "highlightNowPlayingBar"), toggle("showSidebarGlow", "showSidebarGlow")), h(Section, { title: t("artistNames") }, toggle("formatNowPlayingArtistName", "formatArtistNames"), toggle("showNowPlayingArtistStatusShape", "showStatusShapes"), toggle("showNowPlayingArtistFlags", "showArtistFlags"), toggle("emojiFlags", "useEmojiFlags")), h(Section, { title: t("playlistRating") }, toggle("showPlaylistRating", "showPlaylistRating")), h(Section, { title: t("storage") }, choice("storageLimitMb", "storageLimit", STORAGE_LIMITS_MB.map((limit) => ({
 			value: limit,
 			label: t("megabytes", { amount: limit })

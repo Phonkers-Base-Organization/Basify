@@ -6,7 +6,9 @@ const LEGACY_KEYS = ["Basify:data"];
 const SETTINGS_VERSION = 3;
 
 export const STORAGE_LIMITS_MB = [25, 50, 100, 250];
-export const POPUP_MODES = ["grouped", "stack", "summary"];
+export const POPUP_MODES = ["optimised", "singular", "combined"];
+// Names saved by earlier versions.
+const OLD_POPUP_MODES = { grouped: "optimised", stack: "singular", summary: "combined" };
 export const MAX_VISIBLE_POPUPS = 10;
 
 function createDefaults() {
@@ -18,10 +20,9 @@ function createDefaults() {
     skipWarningArtists: false,
     skipUnknownArtists: false,
     popupEnabled: true,
-    popupMode: "grouped",
+    popupMode: "optimised",
     popupDurationMs: 3500,
     visibleToastLimit: 10,
-    popupsPerRun: 10,
     emojiFlags: true,
     formatNowPlayingBar: true,
     formatNowPlayingArtistName: true,
@@ -46,16 +47,11 @@ function sanitize(candidate) {
     if (typeof candidate?.[key] === typeof defaults[key]) settings[key] = candidate[key];
   }
   if (!["en", "uk"].includes(settings.locale)) settings.locale = defaults.locale;
+  settings.popupMode = OLD_POPUP_MODES[settings.popupMode] || settings.popupMode;
   if (!POPUP_MODES.includes(settings.popupMode)) settings.popupMode = defaults.popupMode;
   if (!STORAGE_LIMITS_MB.includes(settings.storageLimitMb)) settings.storageLimitMb = defaults.storageLimitMb;
   settings.popupDurationMs = clampInteger(settings.popupDurationMs, 1000, 60000, defaults.popupDurationMs);
   settings.visibleToastLimit = clampInteger(settings.visibleToastLimit, 1, MAX_VISIBLE_POPUPS, MAX_VISIBLE_POPUPS);
-  settings.popupsPerRun = clampInteger(
-    settings.popupsPerRun,
-    1,
-    settings.visibleToastLimit,
-    settings.visibleToastLimit,
-  );
   return settings;
 }
 

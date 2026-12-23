@@ -14,6 +14,7 @@ export const Selectors = {
   pageHeader: ".main-entityHeader-container",
   pageHeaderText: ".main-entityHeader-headerText",
   pageHeaderTitle: ".main-entityHeader-title",
+  pageHeaderImage: '[data-testid="background-image"]',
   artistLink: 'a[href^="/artist/"]',
   albumLink: 'a[href^="/album/"]',
 };

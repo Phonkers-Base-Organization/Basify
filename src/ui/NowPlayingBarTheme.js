@@ -1,9 +1,15 @@
 import { getStatus } from "../constants/statuses.js";
 import { Selectors } from "../spotify/dom.js";
+import { createGlowColor, EDGE_GLOW } from "./glow.js";
 import { createElement, injectStyles } from "./styles.js";
 
 const OVERLAY_CLASS = "basify-bar-theme";
+// How far the glow reaches from each end of the bar. It stays the same in a wide window.
+const LENGTH = "180px";
+const createEndLight = (side) => `radial-gradient(110px 100% at ${side} center, ${createGlowColor(35)}, transparent)`;
+const MASK = `linear-gradient(90deg, #000000, transparent ${LENGTH}, transparent calc(100% - ${LENGTH}), #000000)`;
 
+// A short glow in the colour of the playing track at both ends of the playing bar, like the one of the right sidebar.
 export class NowPlayingBarTheme {
   static apply(theme) {
     const bar = document.querySelector(Selectors.nowPlayingBar);
@@ -21,7 +27,7 @@ export class NowPlayingBarTheme {
       bar.prepend(overlay);
     }
     overlay.dataset.status = theme;
-    overlay.style.setProperty("--basify-theme-color", getStatus(theme).badgeColor);
+    overlay.style.setProperty("--basify-glow-color", getStatus(theme).glowColor);
   }
 
   static injectStyles() {
@@ -29,10 +35,13 @@ export class NowPlayingBarTheme {
       "basify-bar-theme-style",
       `
       ${Selectors.nowPlayingBar} { position: relative; isolation: isolate; overflow: hidden; }
-      .${OVERLAY_CLASS} { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0.82; mix-blend-mode: screen; contain: strict; background: radial-gradient(circle at left center, color-mix(in srgb, var(--basify-theme-color) 95%, transparent) 0%, color-mix(in srgb, var(--basify-theme-color) 75%, transparent) 8%, transparent 22%), radial-gradient(circle at right center, color-mix(in srgb, var(--basify-theme-color) 95%, transparent) 0%, color-mix(in srgb, var(--basify-theme-color) 75%, transparent) 8%, transparent 22%), linear-gradient(90deg, color-mix(in srgb, var(--basify-theme-color) 45%, transparent) 0%, transparent 28%, transparent 72%, color-mix(in srgb, var(--basify-theme-color) 45%, transparent) 100%); }
+      .${OVERLAY_CLASS} {
+        position: absolute; inset: 0; z-index: 0; pointer-events: none; contain: strict; border-radius: 8px;
+        background: ${createEndLight("left")}, ${createEndLight("right")};
+        box-shadow: ${EDGE_GLOW};
+        -webkit-mask-image: ${MASK}; mask-image: ${MASK};
+      }
       ${Selectors.nowPlayingBar} > :not(.${OVERLAY_CLASS}) { position: relative; z-index: 1; }
-      .${OVERLAY_CLASS}:is([data-status="approved"], [data-status="pride"], [data-status="base"]) { opacity: 0.68; }
-      .${OVERLAY_CLASS}:is([data-status="unknown"], [data-status="noInfo"]) { opacity: 0.58; }
     `,
     );
   }

@@ -86,11 +86,8 @@ const BasifyLocales = {
     close: "Close",
     popupMode: "Popup style",
     popupModeDescription:
-      "Grouped merges long runs of skips into one list. Stack shows every popup. Summary always uses one list.",
-    popupModes: { grouped: "Grouped", stack: "Stack", summary: "Summary" },
-    popupsPerRun: "Popups per skip run",
-    popupsPerRunDescription:
-      "When more tracks than this are skipped in a row, their popups merge into one list. Can't be higher than the visible popup limit.",
+      "Optimised merges skips in a row into one list when there are more than the visible popup limit. Singular shows a popup for every track. Combined always uses one list.",
+    popupModes: { optimised: "Optimised", singular: "Singular", combined: "Combined" },
     rating: {
       good: "Good",
       mild: "Mild",
@@ -218,11 +215,8 @@ const BasifyLocales = {
     close: "Закрити",
     popupMode: "Стиль сповіщень",
     popupModeDescription:
-      "«Групи» обʼєднують довгі серії пропусків в один список. «Стос» показує кожне сповіщення. «Підсумок» завжди використовує один список.",
-    popupModes: { grouped: "Групи", stack: "Стос", summary: "Підсумок" },
-    popupsPerRun: "Сповіщень за серію пропусків",
-    popupsPerRunDescription:
-      "Якщо поспіль пропущено більше треків, їхні сповіщення обʼєднуються в один список. Не може перевищувати ліміт видимих сповіщень.",
+      "«Оптимізовані» обʼєднують пропуски поспіль в один список, коли їх більше за ліміт видимих сповіщень. «Окремі» показують кожен трек у своєму сповіщенні. «Обʼєднані» завжди використовують один список.",
+    popupModes: { optimised: "Оптимізовані", singular: "Окремі", combined: "Обʼєднані" },
     rating: {
       good: "Добре",
       mild: "Помірно",

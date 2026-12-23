@@ -31,11 +31,17 @@ export function toTrack(item) {
 export class SpotifyPlayer {
   static getCurrentTrack() {
     const item = Spicetify.Player.data?.item;
-    return item?.uri?.startsWith("spotify:track:") ? toTrack(item) : null;
+    if (!item?.uri?.startsWith("spotify:track:")) return null;
+    // Playing the same track again gets a new ID.
+    return { ...toTrack(item), playbackId: Spicetify.Player.data.playbackId };
   }
 
   static isCurrentTrack(uri) {
     return Spicetify.Player.data?.item?.uri === uri;
+  }
+
+  static isShuffled() {
+    return Boolean(Spicetify.Player.data?.shuffle);
   }
 
   static getContextUri() {
@@ -50,10 +56,6 @@ export class SpotifyPlayer {
 
   static isPlayingHere() {
     return SpotifyPlayer.isThisDevice() && Spicetify.Player.isPlaying();
-  }
-
-  static next() {
-    Spicetify.Player.next();
   }
 
   static pause() {

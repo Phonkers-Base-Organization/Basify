@@ -21,7 +21,7 @@ const REQUIREMENTS = {
   ],
   "Album labels and track details": ["_metadataExtensionsAPI", "getAlbum", "albumUnion"],
   "Playlist contents": ["getContents", "totalLength"],
-  "Removing tracks from the play queue": ["queue_update", "nextUp", "removeFromPlayback", "skipTo"],
+  "Removing tracks from the play queue": ["queue_update", "nextUp", "removeFromPlaybackQueue", "skipToNext"],
   "Checking play commands": ["emitPlaySync", "emitResumeSync"],
   "This device check": ["ConnectAPI", "activeDevice"],
 };

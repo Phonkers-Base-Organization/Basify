@@ -8,11 +8,17 @@ import { createElement, injectStyles } from "./styles.js";
 
 const CARD_RADIUS = 12;
 const CARD_PADDING = 16;
+const LIST_PADDING = 12;
+const SCROLLBAR_WIDTH = 6;
+const LIST_CARD_RADIUS = getInnerRadius(CARD_RADIUS, LIST_PADDING);
+const LIST_CARD_PADDING = 10;
 const CONTAINER_BOTTOM = 112;
 const SCREEN_MARGIN = 72;
 const AFTER_HOVER_MS = 1500;
 const AFTER_HOVER_STEP_MS = 250;
 const REMOVE_MS = 200;
+// One popup above the limit stays. It fades from its bottom edge upwards and is gone at this share of its height.
+const FADED_SHARE = 0.35;
 const MAX_BRIGHTNESS = 105;
 const NEUTRAL_COLOR = "rgb(47, 47, 47)";
 
@@ -48,11 +54,12 @@ function createTrackName(track) {
 
 // Every popup rebuilds its content with `draw`, so changing the language also updates popups that are open.
 class Popup {
-  constructor({ color, draw, isPersistent = false }) {
-    this.element = createElement("div", "basify-popup");
+  constructor({ color, draw, isPersistent = false, isList = false }) {
+    this.element = createElement("div", `basify-popup${isList ? " is-list" : ""}`);
     this.element.setAttribute("role", "status");
     this.draw = draw;
     this.isPersistent = isPersistent;
+    this.isClosed = false;
     this.timer = null;
     this.remainingMs = 0;
     this.startedAt = 0;
@@ -73,6 +80,12 @@ class Popup {
     close.addEventListener("click", () => Popups.remove(this));
     header.append(createElement("div", "basify-popup-title", title), close);
     this.element.replaceChildren(header, ...content);
+  }
+
+  // A faded popup can't be used, so clicks go to whatever is behind it.
+  setFaded(isFaded) {
+    this.element.classList.toggle("is-faded", isFaded);
+    this.element.inert = isFaded;
   }
 
   restartTimer(durationMs = Settings.get().popupDurationMs) {
@@ -97,8 +110,9 @@ export class Popups {
   static container = null;
   static popups = [];
   static isHovered = false;
-  // Skips in a row, until an allowed track plays.
-  static run = { verdicts: [], popups: [], list: null };
+  // Skips in a row, until an allowed track plays. `items` are the tracks that are visible or were pushed out by newer
+  // ones. Tracks whose popup has closed were seen and don't return.
+  static run = { items: [], list: null };
   static queue = Promise.resolve();
 
   static start() {
@@ -119,7 +133,7 @@ export class Popups {
   // The next skip starts a new group. Popups that are already visible stay as they are.
   static endRun() {
     Popups.queue = Popups.queue.then(() => {
-      Popups.run = { verdicts: [], popups: [], list: null };
+      Popups.run = { items: [], list: null };
     });
   }
 
@@ -168,23 +182,26 @@ export class Popups {
   }
 
   static addSkip(item) {
-    const { popupMode, popupsPerRun } = Settings.get();
+    const { popupMode, visibleToastLimit } = Settings.get();
     const { run } = Popups;
-    run.popups = run.popups.filter((popup) => Popups.popups.includes(popup));
-    if (run.list && !Popups.popups.includes(run.list)) Object.assign(run, { verdicts: [], list: null });
-    run.verdicts.push(item);
+    if (run.list?.isClosed) Object.assign(run, { items: [], list: null });
+    run.items = run.items.filter(({ popup }) => !popup?.isClosed);
+    run.items.push(item);
 
     if (run.list) {
       Popups.updateList(run);
       return;
     }
-    const isTooMany = popupMode === "grouped" && run.verdicts.length > popupsPerRun;
-    if (popupMode === "summary" || isTooMany) {
+    const isTooMany = popupMode === "optimised" && run.items.length > visibleToastLimit;
+    if (popupMode === "combined" || isTooMany) {
       Popups.mergeRun();
       return;
     }
-    run.popups.push(Popups.add(Popups.createTrackPopup(item, "trackSkipped")));
-    if (popupMode === "grouped" && run.verdicts.length > 1 && !Popups.fitsOnScreen()) Popups.mergeRun();
+    item.popup = Popups.createTrackPopup(item, "trackSkipped");
+    Popups.add(item.popup);
+    // A small window can be full before the limit is reached. Nothing from this run gets lost then.
+    const isIncomplete = run.items.some(({ popup }) => !Popups.popups.includes(popup));
+    if (popupMode === "optimised" && isIncomplete) Popups.mergeRun();
   }
 
   static createTrackPopup({ verdict, color }, titleKey) {
@@ -199,14 +216,16 @@ export class Popups {
   // Replaces the popups of this run with one scrollable popup that lists all its tracks.
   static mergeRun() {
     const { run } = Popups;
-    run.popups.forEach((popup) => Popups.remove(popup, false));
-    run.popups = [];
+    for (const item of run.items) {
+      if (item.popup) Popups.remove(item.popup, false);
+      item.popup = null;
+    }
     const list = createElement("div", "basify-popup-list");
     const draw = () => {
-      list.replaceChildren(...run.verdicts.map(Popups.createListItem));
-      return { title: BasifyI18n.t("tracksSkipped", { count: run.verdicts.length }), content: [list] };
+      list.replaceChildren(...run.items.map(Popups.createListItem));
+      return { title: BasifyI18n.t("tracksSkipped", { count: run.items.length }), content: [list] };
     };
-    run.list = new Popup({ color: run.verdicts.at(-1).color, draw });
+    run.list = new Popup({ isList: true, draw });
     Popups.add(run.list);
     list.scrollTop = list.scrollHeight;
   }
@@ -214,18 +233,17 @@ export class Popups {
   static updateList(run) {
     const popup = run.list;
     const list = popup.element.querySelector(".basify-popup-list");
-    list.appendChild(Popups.createListItem(run.verdicts.at(-1)));
+    list.appendChild(Popups.createListItem(run.items.at(-1)));
     popup.element.querySelector(".basify-popup-title").textContent = BasifyI18n.t("tracksSkipped", {
-      count: run.verdicts.length,
+      count: run.items.length,
     });
-    popup.setColor(run.verdicts.at(-1).color);
     // The list doesn't move while someone is reading it.
     if (!Popups.isHovered) list.scrollTop = list.scrollHeight;
     popup.restartTimer();
   }
 
   static createListItem({ verdict, color }) {
-    const item = createElement("div", "basify-popup-item");
+    const item = createElement("div", "basify-popup-card");
     item.style.setProperty("--basify-cover-color", color ? limitBrightness(color) : NEUTRAL_COLOR);
     item.append(createTrackName(verdict.track), ...verdict.getSkipReasons().map(createReasonRow));
     return item;
@@ -269,19 +287,30 @@ export class Popups {
     });
   }
 
-  static fitsOnScreen() {
-    return Popups.container.scrollHeight <= innerHeight - CONTAINER_BOTTOM - SCREEN_MARGIN;
-  }
-
+  // The oldest popup is on top. It fades when there is one more than the limit, or when it doesn't fit on the screen,
+  // and it's removed when even its visible part has no space.
   static applyLimit() {
-    const limited = () => Popups.popups.filter((popup) => !popup.isPersistent);
-    while (limited().length > Settings.get().visibleToastLimit) Popups.remove(limited()[0], false);
-    while (limited().length > 1 && !Popups.fitsOnScreen()) Popups.remove(limited()[0], false);
+    const limit = Settings.get().visibleToastLimit;
+    const space = innerHeight - CONTAINER_BOTTOM - SCREEN_MARGIN;
+    const limited = Popups.popups.filter((popup) => !popup.isPersistent);
+    while (limited.length > limit + 1) Popups.remove(limited.shift(), false);
+    let isFaded = false;
+    while (limited.length > 1) {
+      const height = Popups.container.scrollHeight;
+      isFaded = limited.length > limit || height > space;
+      const hidden = isFaded ? limited[0].element.offsetHeight * (1 - FADED_SHARE) : 0;
+      if (height - hidden <= space) break;
+      Popups.remove(limited.shift(), false);
+      isFaded = false;
+    }
+    limited.forEach((popup, index) => popup.setFaded(isFaded && index === 0));
   }
 
+  // Without the animation it makes room for other popups, so it doesn't count as closed.
   static remove(popup, isAnimated = true) {
     if (!Popups.popups.includes(popup)) return;
     clearTimeout(popup.timer);
+    popup.isClosed = isAnimated;
     Popups.popups = Popups.popups.filter((other) => other !== popup);
     popup.onClose?.();
     const removeElement = () => {
@@ -295,7 +324,10 @@ export class Popups {
       return;
     }
     popup.element.classList.remove("is-visible");
-    setTimeout(removeElement, REMOVE_MS);
+    setTimeout(() => {
+      removeElement();
+      Popups.applyLimit();
+    }, REMOVE_MS);
   }
 
   static applySettings(settings, changedKeys) {
@@ -307,13 +339,20 @@ export class Popups {
     if (Popups.popups.length) Popups.applyLimit();
   }
 
+  // The layer is just below the one of Spicetify's windows (100), so popups never cover the settings.
   static injectStyles() {
     injectStyles(
       "basify-popups-style",
       `
-      .basify-popups { position: fixed; right: 24px; bottom: ${CONTAINER_BOTTOM}px; z-index: 9999; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-width: min(440px, calc(100vw - 48px)); pointer-events: none; }
-      .basify-popup { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: 360px; max-width: 100%; padding: ${CARD_PADDING}px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: ${CARD_RADIUS}px; background: linear-gradient(180deg, color-mix(in srgb, var(--basify-cover-color) 80%, #101010) 0%, color-mix(in srgb, var(--basify-cover-color) 35%, #101010) 40%, #101010 100%) padding-box; color: #ffffff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: auto; }
+      .basify-popups { position: fixed; right: 24px; bottom: ${CONTAINER_BOTTOM}px; z-index: 99; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; max-width: min(440px, calc(100vw - 48px)); pointer-events: none; }
+      @property --basify-fade-solid { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+      @property --basify-fade-end { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+      .basify-popup, .basify-popup-card { display: flex; flex-direction: column; border: 1px solid rgba(255, 255, 255, 0.12); background: linear-gradient(180deg, color-mix(in srgb, var(--basify-cover-color) 80%, #101010) 0%, color-mix(in srgb, var(--basify-cover-color) 35%, #101010) 40%, #101010 100%) padding-box; color: #ffffff; }
+      .basify-popup { gap: 10px; box-sizing: border-box; width: 360px; max-width: 100%; padding: ${CARD_PADDING}px; border-radius: ${CARD_RADIUS}px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.2s ease, transform 0.2s ease, --basify-fade-solid 0.2s ease, --basify-fade-end 0.2s ease; pointer-events: auto; }
       .basify-popup.is-visible { opacity: 1; transform: none; }
+      .basify-popup.is-faded { --basify-fade-solid: 0%; --basify-fade-end: ${FADED_SHARE * 100}%; -webkit-mask-image: linear-gradient(to top, #000000 var(--basify-fade-solid), transparent var(--basify-fade-end)); mask-image: linear-gradient(to top, #000000 var(--basify-fade-solid), transparent var(--basify-fade-end)); pointer-events: none; }
+      .basify-popup.is-list { padding: ${LIST_PADDING}px; background: linear-gradient(180deg, #2a2a2a, #121212) padding-box; }
+      .basify-popup.is-list > .basify-popup-header { padding: 2px 4px 0; }
       .basify-popup-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .basify-popup-title { color: #e3e8eb; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
       .basify-popup-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px; border: 0; border-radius: 8px; background: transparent; color: #e3e8eb; font-size: 20px; line-height: 1; cursor: pointer; }
@@ -328,12 +367,12 @@ export class Popups {
       .basify-popup-button { padding: 10px 16px; border: 0; border-radius: ${getInnerRadius(CARD_RADIUS, CARD_PADDING)}px; background: #ffffff; color: #101010; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
       .basify-popup-button:hover { background: #e3e8eb; }
       .basify-popup :is(button):focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
-      .basify-popup-list { display: flex; flex-direction: column; gap: 14px; max-height: min(320px, 40vh); margin-right: -8px; padding-right: 8px; overflow-y: auto; overscroll-behavior: contain; }
-      .basify-popup-list::-webkit-scrollbar { width: 6px; }
+      .basify-popup-list { display: flex; flex-direction: column; gap: 8px; max-height: min(320px, 40vh); margin-right: -${LIST_PADDING - 2}px; padding-right: ${LIST_PADDING - 2 - SCROLLBAR_WIDTH}px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: auto; scrollbar-color: auto; }
+      .basify-popup-list::-webkit-scrollbar { width: ${SCROLLBAR_WIDTH}px; }
       .basify-popup-list::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
-      .basify-popup-item { display: flex; flex-direction: column; flex: 0 0 auto; gap: 6px; padding-left: 10px; border-left: 3px solid var(--basify-cover-color); }
-      .basify-popup-item .basify-popup-track { font-size: 15px; }
-      .basify-popup-item .basify-popup-reason { padding: 5px 6px 5px 8px; }
+      .basify-popup-card { flex: 0 0 auto; gap: 8px; padding: ${LIST_CARD_PADDING}px; border-radius: ${LIST_CARD_RADIUS}px; }
+      .basify-popup-card .basify-popup-track { font-size: 15px; }
+      .basify-popup-card .basify-popup-reason { padding: 5px 6px 5px 8px; border-radius: ${getInnerRadius(LIST_CARD_RADIUS, LIST_CARD_PADDING)}px; }
       .basify-popup .basify-badge { --basify-badge-size: 12px; }
       @media (prefers-reduced-motion: reduce) { .basify-popup { transition: none; transform: none; } }
     `,

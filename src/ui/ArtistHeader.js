@@ -6,6 +6,10 @@ import { createElement, injectStyles } from "./styles.js";
 
 const SECTION_CLASS = "basify-artist-info";
 const TITLE_CLASS = "basify-artist-title";
+const HEADER_HEIGHT = "--basify-header-height";
+// The height Spotify itself leaves for an artist's name: its own header size without the two lines under the name.
+const TITLE_HEIGHT =
+  "calc(clamp(128px, 128px + (var(--main-view-grid-width, 100cqw) - 600px) / 424 * 104, 232px) - 56px)";
 
 // Countries and trust badges under the artist's name, and a link to PhonkersBase on the name itself.
 export class ArtistHeaderRenderer {
@@ -32,23 +36,26 @@ export class ArtistHeaderRenderer {
     section.appendChild(row);
     if (current) current.replaceWith(section);
     else headerText.appendChild(section);
-    ArtistHeaderRenderer.watchWidth(section, row);
+    ArtistHeaderRenderer.watchSize(section, row, headerText.closest(Selectors.pageHeader));
     ArtistHeaderRenderer.linkTitle(headerText.querySelector(Selectors.pageHeaderTitle), artist);
   }
 
   // Everything stays on one line while it fits. Otherwise both sides become columns, and the divider moves next to
-  // the widest country.
-  static watchWidth(section, row) {
+  // the widest country. The picture behind the header is in a different part of the page, so it's told the height.
+  static watchSize(section, row, header) {
     ArtistHeaderRenderer.resizeObserver?.disconnect();
     ArtistHeaderRenderer.resizeObserver = new ResizeObserver(() => {
       row.classList.remove("is-stacked");
       row.classList.toggle("is-stacked", row.scrollWidth > section.clientWidth);
+      document.documentElement.style.setProperty(HEADER_HEIGHT, `${header.offsetHeight}px`);
     });
     ArtistHeaderRenderer.resizeObserver.observe(section);
+    ArtistHeaderRenderer.resizeObserver.observe(header);
   }
 
   static remove() {
     ArtistHeaderRenderer.resizeObserver?.disconnect();
+    document.documentElement.style.removeProperty(HEADER_HEIGHT);
     document.querySelectorAll(`.${SECTION_CLASS}`).forEach((element) => element.remove());
     for (const title of document.querySelectorAll(`.${TITLE_CLASS}`)) {
       title.classList.remove(TITLE_CLASS);
@@ -75,14 +82,19 @@ export class ArtistHeaderRenderer {
     };
   }
 
-  // Sizes follow the header's own width, so they also work with a scaled interface or a narrow window.
+  // Sizes follow the header's own width, so they also work with a scaled interface or a narrow window. Badges are never
+  // smaller than the artist names in the track list below. Spotify uses the largest title that fits, so the title needs
+  // a height limit, and it may only be broken between words.
   static injectStyles() {
     injectStyles(
       "basify-artist-header-style",
       `
       ${getGrowingHeaderCss(`.${SECTION_CLASS}`)}
       .${SECTION_CLASS} { container: basify-artist / inline-size; width: 100%; margin: 6px 0; --basify-badge-size: 14px; }
-      .basify-artist-info-row { --basify-badge-size: clamp(12px, 2.4cqi, 16px); display: flex; align-items: stretch; gap: 12px; }
+      .basify-artist-info-row { --basify-badge-size: clamp(var(--encore-text-size-smaller, 14px), 2.4cqi, 16px); display: flex; align-items: stretch; gap: 12px; }
+      ${Selectors.mainView}:has(.${SECTION_CLASS}) div:has(> ${Selectors.pageHeaderImage}) { height: var(${HEADER_HEIGHT}, 40vh) !important; }
+      .${TITLE_CLASS}, .${TITLE_CLASS} > * { overflow-wrap: normal !important; word-break: normal !important; }
+      .${TITLE_CLASS} > * { max-height: ${TITLE_HEIGHT} !important; }
       .basify-artist-countries, .basify-artist-badges { display: flex; align-items: center; gap: 6px 8px; }
       .basify-artist-divider { width: 1px; min-height: 24px; background: rgba(255, 255, 255, 0.35); }
       .basify-artist-info-row:not(.is-stacked) > * { flex: 0 0 auto; flex-wrap: nowrap; }

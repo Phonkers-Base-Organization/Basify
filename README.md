@@ -201,7 +201,7 @@ Available settings include:
 - **Language** — choose English or Ukrainian.
 - **Skip tracks** — enable or disable automatic skipping.
 - **Skip filters** — choose whether to skip blocked, warning, or unknown artists.
-- **Popup** — show or hide skip popups, choose their style (grouped, stack, or summary), change their duration, and control how many can be visible at once and per run of skips.
+- **Popup** — show or hide skip popups, choose their style (optimised, singular, or combined), change their duration, and control how many can be visible at once.
 - **Playing track** — enable or disable the Now Playing bar background and the glow of the right sidebar.
 - **Artist names** — enable or disable colors, status shapes, and flags, and choose the flag style.
 - **Playlist Safety** — show or hide the safety rating on playlist pages.
