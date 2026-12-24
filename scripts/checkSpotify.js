@@ -15,7 +15,7 @@ const REQUIREMENTS = {
   "Track rows": classNames(Selectors.mainView, Selectors.rowTitle),
   "Page headers (artist info, playlist rating)": [
     ...classNames(Selectors.pageHeader, Selectors.pageHeaderText, Selectors.pageHeaderTitle),
-    "main-entityHeader-containerNormal",
+    '"background-image"',
     "--fluid-height",
     "--min-fluid-height",
   ],

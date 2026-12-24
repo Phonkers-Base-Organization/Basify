@@ -849,8 +849,8 @@
 		const header = `${Selectors.pageHeader}:has(${addedElementSelector})`;
 		const text = Selectors.pageHeaderText;
 		return `
-    ${header} { height: auto !important; min-height: 40vh !important; max-height: none !important; padding-top: 24px !important; }
-    ${header}.main-entityHeader-containerNormal { min-height: max(min(30vh, var(--fluid-height, 0px)), var(--min-fluid-height, 186px)) !important; }
+    ${header} { height: auto !important; min-height: max(min(30vh, var(--fluid-height, 0px)), var(--min-fluid-height, 186px)) !important; max-height: none !important; padding-top: 24px !important; }
+    ${Selectors.mainView}:has(${Selectors.pageHeaderImage}) ${header} { min-height: 40vh !important; }
     ${header} :is(${text}, :has(> ${text}), :has(> * > ${text})) { height: auto !important; max-height: none !important; }
   `;
 	}
