@@ -1,8 +1,10 @@
+import { DAY_MS } from "../constants/time.js";
 import { fetchAlbumTexts } from "../spotify/metadata.js";
+import { isUri } from "../spotify/uri.js";
 import { Database } from "./database.js";
 
 const STORE = "albums";
-const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_AGE_MS = 30 * DAY_MS;
 
 // Label and copyright texts of albums. They are saved per album, because many tracks share one.
 export class AlbumStore {
@@ -19,7 +21,7 @@ export class AlbumStore {
 
   // Albums that could not be loaded are not saved, so they are requested again next time.
   static async load(uris) {
-    const uniqueUris = [...new Set(uris)].filter((uri) => uri?.startsWith("spotify:album:"));
+    const uniqueUris = [...new Set(uris)].filter((uri) => isUri(uri, "album"));
     const notInMemory = uniqueUris.filter((uri) => !AlbumStore.albums.has(uri));
     for (const [uri, record] of await Database.getMany(STORE, notInMemory)) AlbumStore.albums.set(uri, record);
 

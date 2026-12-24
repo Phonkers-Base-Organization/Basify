@@ -1,12 +1,14 @@
+import { DAY_MS, MINUTE_MS } from "../constants/time.js";
 import { Diagnostics } from "../spotify/diagnostics.js";
 import { Emitter } from "../utils/emitter.js";
 import { Database } from "./database.js";
+import { containsName, normalizeName, splitNames } from "./labelNames.js";
 import { PhonkersbaseApi, Priority } from "./phonkersbase.js";
 
 const META_ID = "distributors";
 const PART = "Distributor list";
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const RETRY_MS = 60 * 1000;
+const MAX_AGE_MS = DAY_MS;
+const RETRY_MS = MINUTE_MS;
 
 const BLOCKED_COUNTRIES = ["RU", "BY"];
 
@@ -19,62 +21,6 @@ const RECOMMENDATIONS = {
   "Можеш використовувати": "allowed",
   "Можеш слухати": "allowed",
 };
-
-// Cyrillic letters that look like Latin ones. Labels mix them, for example "А+" and "A+".
-const LOOKALIKES = {
-  а: "a",
-  в: "b",
-  е: "e",
-  к: "k",
-  м: "m",
-  н: "h",
-  о: "o",
-  р: "p",
-  с: "c",
-  т: "t",
-  у: "y",
-  х: "x",
-  і: "i",
-};
-const WORD_CHARACTER = /[\p{L}\p{N}]/u;
-const SHORT_NAME_LENGTH = 2;
-// Text allowed before a very short name: nothing, a copyright mark and year, or anything ending with a separator.
-const SHORT_NAME_PREFIX = /^(?:(?:\([cp]\)|[©℗])?\s*(?:\d{4}\s+)?|.*[/|,;:•·()[\]–—-]\s*)$/u;
-
-function normalize(text) {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[авекмнорстухі]/g, (letter) => LOOKALIKES[letter])
-    .replace(/[’‘`]/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// "Форманта (Formanta)" and "LIFESTYLE / LIFESTYLE LABEL" are two names each.
-function splitNames(name) {
-  return [
-    ...new Set(
-      name
-        .split(/\s\/\s|[()]/)
-        .map((part) => normalize(part))
-        .filter(Boolean),
-    ),
-  ];
-}
-
-// True when the text contains the complete name as separate words.
-function containsName(text, name) {
-  let index = text.indexOf(name);
-  while (index !== -1) {
-    const before = text.slice(0, index);
-    const after = text[index + name.length] || "";
-    const isSeparate = !WORD_CHARACTER.test(before.at(-1) || "") && !WORD_CHARACTER.test(after);
-    if (isSeparate && (name.length > SHORT_NAME_LENGTH || SHORT_NAME_PREFIX.test(before))) return true;
-    index = text.indexOf(name, index + 1);
-  }
-  return false;
-}
 
 export class DistributorList {
   static changed = new Emitter();
@@ -118,14 +64,11 @@ export class DistributorList {
 
   static async download() {
     const organisations = [];
-    let total;
-    do {
+    while (true) {
       const { items, info } = await PhonkersbaseApi.fetchOrganisations(organisations.length, Priority.playing).promise;
       organisations.push(...items);
-      total = info?.total || 0;
-      if (!items.length) break;
-    } while (organisations.length < total);
-    return organisations;
+      if (!items.length || organisations.length >= (info?.total || 0)) return organisations;
+    }
   }
 
   // The country decides first, then the recommendation.
@@ -137,9 +80,8 @@ export class DistributorList {
 
   static reportUnknownRecommendations(organisations) {
     const unknown = organisations.find(({ recommendation }) => !Object.hasOwn(RECOMMENDATIONS, recommendation));
-    if (unknown)
-      Diagnostics.fail(PART, `Unknown recommendation "${unknown.recommendation}", only countries are checked`);
-    else Diagnostics.ok(PART);
+    if (!unknown) Diagnostics.ok(PART);
+    else Diagnostics.fail(PART, `Unknown recommendation "${unknown.recommendation}", only countries are checked`);
   }
 
   static use(blocked, loadedAt) {
@@ -153,15 +95,15 @@ export class DistributorList {
   static match(texts) {
     if (!DistributorList.blocked) return null;
     const key = texts.join("\n");
-    let names = DistributorList.matches.get(key);
-    if (!names) {
-      const normalizedTexts = texts.map(normalize);
-      const found = DistributorList.blocked.filter(({ spellings }) =>
-        spellings.some((spelling) => normalizedTexts.some((text) => containsName(text, spelling))),
-      );
-      names = [...new Map(found.map(({ name }) => [normalize(name), name])).values()];
-      DistributorList.matches.set(key, names);
-    }
-    return names;
+    if (!DistributorList.matches.has(key)) DistributorList.matches.set(key, DistributorList.findNames(texts));
+    return DistributorList.matches.get(key);
+  }
+
+  static findNames(texts) {
+    const normalizedTexts = texts.map(normalizeName);
+    const isMentioned = (spelling) => normalizedTexts.some((text) => containsName(text, spelling));
+    const found = DistributorList.blocked.filter(({ spellings }) => spellings.some(isMentioned));
+    // The database can have the same distributor twice.
+    return [...new Map(found.map(({ name }) => [normalizeName(name), name])).values()];
   }
 }

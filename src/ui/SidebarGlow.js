@@ -1,7 +1,9 @@
-import { getStatus, Statuses } from "../constants/statuses.js";
+import { Statuses } from "../constants/statuses.js";
+import { Colors, PANEL_RADIUS } from "../constants/theme.js";
 import { Selectors } from "../spotify/dom.js";
-import { createGlowColor, EDGE_GLOW } from "./glow.js";
-import { injectStyles } from "./styles.js";
+import { NAME_CLASS, STATUS_COLOR } from "./ArtistName.js";
+import { createGlowColor, EDGE_GLOW, setGlowColor } from "./glow.js";
+import { defineStyles } from "./styles.js";
 
 const PANEL = `${Selectors.rightSidebarPanel} > div:first-child`;
 // The video is a layer of its own above the panel's background and scrolls with the content.
@@ -19,9 +21,26 @@ const createNameRules = () =>
     .filter(([, { sidebarNameColor }]) => sidebarNameColor)
     .map(
       ([label, { sidebarNameColor }]) =>
-        `${Selectors.rightSidebar} .basify-artist-name[data-basify-status="${label}"] { --basify-status-color: ${sidebarNameColor} !important; }`,
+        `${Selectors.rightSidebar} .${NAME_CLASS}[data-basify-status="${label}"] { ${STATUS_COLOR}: ${sidebarNameColor} !important; }`,
     )
     .join("\n");
+
+const injectStyles = defineStyles(
+  "sidebar-glow",
+  `
+  :root[data-basify-glow] ${PANEL}::before, :root[data-basify-glow] ${VIDEO_LAYER}::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: ${PANEL_RADIUS}px;
+    box-shadow: ${GLOW};
+    -webkit-mask-image: linear-gradient(${Colors.black}, transparent 80%); mask-image: linear-gradient(${Colors.black}, transparent 80%);
+  }
+  :root[data-basify-glow] ${HEADER}::before {
+    content: ""; position: absolute; z-index: -1; inset: 0 0 -${HEADER_OVERLAP}; pointer-events: none; border-radius: ${PANEL_RADIUS}px ${PANEL_RADIUS}px 0 0; opacity: var(--basify-sidebar-header, 0);
+    box-shadow: ${GLOW}; clip-path: inset(0 0 ${HEADER_OVERLAP});
+  }
+  :root[data-basify-glow] ${VIDEO_LAYER}::after { inset: var(--basify-sidebar-scroll, 0px) 0 auto; height: min(100%, 100vh - 150px); }
+  ${createNameRules()}
+`,
+);
 
 // A glow in the colour of the playing track along the top and sides of the right sidebar. It only uses CSS, so it
 // appears whenever Spotify creates the panel and never blocks clicks.
@@ -35,12 +54,12 @@ export class SidebarGlow {
       delete root.dataset.basifyGlow;
       return;
     }
-    SidebarGlow.injectStyles();
+    injectStyles();
     SidebarGlow.followScrolling();
     SidebarGlow.updateScroll();
     if (root.dataset.basifyGlow === theme) return;
     root.dataset.basifyGlow = theme;
-    root.style.setProperty("--basify-glow-color", getStatus(theme).glowColor);
+    setGlowColor(root, theme);
   }
 
   // Keeps the glow on the video in place while the video scrolls away underneath it, and tells the panel's header
@@ -69,24 +88,5 @@ export class SidebarGlow {
     const { style } = document.documentElement;
     style.setProperty("--basify-sidebar-scroll", `${scrollTop}px`);
     style.setProperty("--basify-sidebar-header", String(Math.min(1, scrollTop / HEADER_FADE_PX)));
-  }
-
-  static injectStyles() {
-    injectStyles(
-      "basify-sidebar-glow-style",
-      `
-      :root[data-basify-glow] ${PANEL}::before, :root[data-basify-glow] ${VIDEO_LAYER}::after {
-        content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 8px;
-        box-shadow: ${GLOW};
-        -webkit-mask-image: linear-gradient(#000000, transparent 80%); mask-image: linear-gradient(#000000, transparent 80%);
-      }
-      :root[data-basify-glow] ${HEADER}::before {
-        content: ""; position: absolute; z-index: -1; inset: 0 0 -${HEADER_OVERLAP}; pointer-events: none; border-radius: 8px 8px 0 0; opacity: var(--basify-sidebar-header, 0);
-        box-shadow: ${GLOW}; clip-path: inset(0 0 ${HEADER_OVERLAP});
-      }
-      :root[data-basify-glow] ${VIDEO_LAYER}::after { inset: var(--basify-sidebar-scroll, 0px) 0 auto; height: min(100%, 100vh - 150px); }
-      ${createNameRules()}
-    `,
-    );
   }
 }

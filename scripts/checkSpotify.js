@@ -12,7 +12,7 @@ const classNames = (...selectors) => [...new Set(selectors.join(" ").match(/(?<=
 const REQUIREMENTS = {
   "Playing bar": classNames(Selectors.nowPlayingBar, Selectors.nowPlayingBarTrack),
   "Right sidebar": classNames(Selectors.rightSidebar, Selectors.trackHeader),
-  "Track rows": classNames(Selectors.mainView, Selectors.rowBadges, Selectors.rowTitle, Selectors.rowIndex),
+  "Track rows": classNames(Selectors.mainView, Selectors.rowTitle),
   "Page headers (artist info, playlist rating)": [
     ...classNames(Selectors.pageHeader, Selectors.pageHeaderText, Selectors.pageHeaderTitle),
     "main-entityHeader-containerNormal",

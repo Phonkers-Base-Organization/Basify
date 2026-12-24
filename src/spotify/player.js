@@ -1,3 +1,5 @@
+import { getUriId, isUri } from "./uri.js";
+
 const IMAGE_LABELS = ["large", "standard", "xlarge", "small"];
 
 function toImageUrl(item) {
@@ -5,7 +7,7 @@ function toImageUrl(item) {
   const image = IMAGE_LABELS.map((label) => images.find((entry) => entry.label === label)).find(Boolean) || images[0];
   const uri = image?.url || item.metadata?.image_url;
   if (!uri) return null;
-  return uri.startsWith("spotify:image:") ? `https://i.scdn.co/image/${uri.split(":")[2]}` : uri;
+  return isUri(uri, "image") ? `https://i.scdn.co/image/${getUriId(uri)}` : uri;
 }
 
 // Spotify describes tracks in slightly different ways. This is the one format the rest of Basify uses.
@@ -15,23 +17,23 @@ export function toTrack(item) {
   return {
     uri: item.uri,
     uid: item.uid || null,
-    id: item.uri.split(":")[2],
+    id: getUriId(item.uri),
     name: item.name || item.metadata?.title || "",
     // Local files have no Spotify album, so there is no label to check.
-    albumUri: albumUri?.startsWith("spotify:album:") ? albumUri : null,
+    albumUri: isUri(albumUri, "album") ? albumUri : null,
     imageUrl: toImageUrl(item),
     // Recommendations that Spotify adds after the chosen artist, album or playlist ends.
     isAutoplay: item.provider === "autoplay",
     artists: (item.artists || [])
-      .filter((artist) => artist.uri?.startsWith("spotify:artist:"))
-      .map((artist) => ({ id: artist.uri.split(":")[2], name: artist.name || null })),
+      .filter((artist) => isUri(artist.uri, "artist"))
+      .map((artist) => ({ id: getUriId(artist.uri), name: artist.name || null })),
   };
 }
 
 export class SpotifyPlayer {
   static getCurrentTrack() {
     const item = Spicetify.Player.data?.item;
-    if (!item?.uri?.startsWith("spotify:track:")) return null;
+    if (!isUri(item?.uri, "track")) return null;
     // Playing the same track again gets a new ID.
     return { ...toTrack(item), playbackId: Spicetify.Player.data.playbackId };
   }

@@ -1,7 +1,8 @@
+import { waitForEvent, withTimeout } from "../utils/async.js";
 import { Emitter } from "../utils/emitter.js";
-import { runAfter, withTimeout } from "../utils/async.js";
 import { Diagnostics } from "./diagnostics.js";
 import { SpotifyPlayer, toTrack } from "./player.js";
+import { isUri } from "./uri.js";
 
 const REMOVE_PART = "Removing tracks from the play queue";
 const PLAY_PART = "Checking play commands";
@@ -36,7 +37,7 @@ export class SpotifyQueue {
   static getUpcoming(current) {
     const { current: first, queued = [], nextUp = [] } = Spicetify.Platform.PlayerAPI.getQueue() || {};
     if (first?.uri !== current.uri) return [];
-    return [...queued, ...nextUp].filter((item) => item?.uri?.startsWith("spotify:track:")).map(toTrack);
+    return [...queued, ...nextUp].filter((item) => isUri(item?.uri, "track")).map(toTrack);
   }
 
   // Removing tracks from the preview would lose everything between it and the end of the whole queue. A queue that is
@@ -71,15 +72,7 @@ export class SpotifyQueue {
   }
 
   static waitForChange(timeoutMs) {
-    return new Promise((resolve) => {
-      const finish = () => {
-        cancelTimer();
-        stopListening();
-        resolve();
-      };
-      const cancelTimer = runAfter(timeoutMs, finish);
-      const stopListening = SpotifyQueue.changed.on(finish);
-    });
+    return waitForEvent(SpotifyQueue.changed, timeoutMs);
   }
 
   static jumpTo(track) {

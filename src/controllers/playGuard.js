@@ -1,12 +1,14 @@
-import { TrackAnalyzer } from "../services/analyzer.js";
 import { AlbumStore } from "../services/albums.js";
+import { TrackAnalyzer } from "../services/analyzer.js";
 import { ArtistStore } from "../services/artists.js";
 import { DistributorList } from "../services/distributors.js";
 import { Settings } from "../services/settings.js";
 import { Verdict } from "../services/verdict.js";
 import { SpotifyPlayer } from "../spotify/player.js";
 import { SpotifyQueue } from "../spotify/queue.js";
+import { createUri, isUri } from "../spotify/uri.js";
 import { Popups } from "../ui/Popups.js";
+import { Log } from "../utils/log.js";
 import { NowPlaying } from "./nowPlaying.js";
 import { PlaylistRating } from "./playlistRating.js";
 import { Skipping } from "./skipping.js";
@@ -35,7 +37,7 @@ export class PlayGuard {
     try {
       return track ? PlayGuard.checkTrack(track) : PlayGuard.checkContext(contextUri);
     } catch (error) {
-      console.error("[Basify] A play command could not be checked:", error);
+      Log.error("A play command could not be checked:", error);
       return false;
     }
   }
@@ -50,7 +52,7 @@ export class PlayGuard {
   }
 
   static checkContext(contextUri) {
-    if (contextUri.startsWith("spotify:track:")) return PlayGuard.checkTrack({ uri: contextUri });
+    if (isUri(contextUri, "track")) return PlayGuard.checkTrack({ uri: contextUri });
     const reasons = PlayGuard.getBlockedReasons(contextUri);
     if (!reasons) return false;
     Popups.showNothingToPlay(reasons);
@@ -59,19 +61,18 @@ export class PlayGuard {
 
   // Why everything in an artist, album or playlist is blocked, or null when something can be played or is unknown.
   static getBlockedReasons(contextUri) {
-    const artist = ArtistStore.peek(contextUri.match(ARTIST_CONTEXT)?.[1]);
-    if (artist) {
-      const verdict = new Verdict(null, [artist], [], true);
-      return verdict.shouldSkip() ? verdict.getSkipReasons() : null;
-    }
-    if (contextUri.startsWith("spotify:album:")) {
-      const texts = AlbumStore.peek(contextUri);
-      const verdict = new Verdict(null, [], texts && DistributorList.match(texts), true);
-      return verdict.shouldSkip() ? verdict.getSkipReasons() : null;
-    }
+    const verdict = PlayGuard.judgeContext(contextUri);
+    if (verdict) return verdict.shouldSkip() ? verdict.getSkipReasons() : null;
     const { playlist, rating } = PlaylistRating;
-    const isOpenPlaylist = playlist && contextUri === `spotify:playlist:${playlist.id}`;
-    if (isOpenPlaylist && rating?.total && rating.blocked === rating.total) return [];
-    return null;
+    const isOpenPlaylist = playlist && contextUri === createUri("playlist", playlist.id);
+    return isOpenPlaylist && rating?.total && rating.blocked === rating.total ? [] : null;
+  }
+
+  // An artist or album is judged like a track that only has this artist or label.
+  static judgeContext(contextUri) {
+    const artist = ArtistStore.peek(contextUri.match(ARTIST_CONTEXT)?.[1]);
+    if (artist) return new Verdict(null, [artist]);
+    const texts = isUri(contextUri, "album") && AlbumStore.peek(contextUri);
+    return texts ? new Verdict(null, [], DistributorList.match(texts) ?? []) : null;
   }
 }

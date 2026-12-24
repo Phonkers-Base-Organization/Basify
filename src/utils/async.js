@@ -37,6 +37,21 @@ export function sleep(ms) {
   return new Promise((resolve) => runAfter(ms, resolve));
 }
 
+// Resolves at the first event for which `isAwaited` returns true, or after `timeoutMs` at the latest.
+export function waitForEvent(emitter, timeoutMs, isAwaited = () => true) {
+  return new Promise((resolve) => {
+    const finish = () => {
+      cancelTimer();
+      stopListening();
+      resolve();
+    };
+    const cancelTimer = runAfter(timeoutMs, finish);
+    const stopListening = emitter.on((...args) => {
+      if (isAwaited(...args)) finish();
+    });
+  });
+}
+
 export function withTimeout(promise, timeoutMs, name = "Operation") {
   let timer;
   const timeout = new Promise((_, reject) => {

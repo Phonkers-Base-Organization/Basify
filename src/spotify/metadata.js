@@ -1,6 +1,7 @@
+import { chunk, forEachLimit, withTimeout } from "../utils/async.js";
 import { Diagnostics } from "./diagnostics.js";
 import { readFields, getField, getFields, toText, toSpotifyId } from "./protobuf.js";
-import { chunk, forEachLimit, withTimeout } from "../utils/async.js";
+import { createUri, getUriId } from "./uri.js";
 
 // Numbers Spotify uses for the kind of information that is requested.
 const ALBUM_INFO = 9;
@@ -39,9 +40,9 @@ function decodeTrack(uri, bytes) {
   const albumId = album && getField(readFields(album), 1);
   return {
     uri,
-    id: uri.split(":")[2],
+    id: getUriId(uri),
     name: toText(getField(fields, 2)),
-    albumUri: albumId ? `spotify:album:${toSpotifyId(albumId)}` : null,
+    albumUri: albumId ? createUri("album", toSpotifyId(albumId)) : null,
     imageUrl: null,
     artists: getFields(fields, 4).map((bytesOfArtist) => {
       const artist = readFields(bytesOfArtist);

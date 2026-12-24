@@ -12,7 +12,9 @@ import { Settings } from "./services/settings.js";
 import { Diagnostics } from "./spotify/diagnostics.js";
 import { DomWatcher } from "./spotify/domWatcher.js";
 import { Popups } from "./ui/Popups.js";
-import { SettingsMenu } from "./ui/SettingsMenu.js";
+import { SettingsButton } from "./ui/SettingsButton.js";
+import { SettingsWindow } from "./ui/SettingsWindow.js";
+import { Tooltip } from "./ui/Tooltip.js";
 import { runAfter, sleep } from "./utils/async.js";
 
 const READY_CHECK_MS = 100;
@@ -21,16 +23,17 @@ const TURN_OFF_DELAY_MS = 300;
 
 let isRunning = false;
 
-function isSpotifyReady() {
-  return Boolean(
-    window.Spicetify?.Player?.data &&
-    Spicetify.Platform?.History &&
-    Spicetify.Platform.PlayerAPI &&
-    Spicetify.LocalStorage &&
-    Spicetify.React &&
-    Spicetify.ReactDOM &&
-    Spicetify.Topbar,
-  );
+function isInterfaceReady() {
+  const { LocalStorage, Platform, React, ReactDOM, Topbar } = window.Spicetify ?? {};
+  return Boolean(LocalStorage && Platform?.History && React && ReactDOM && Topbar);
+}
+
+function isPlayerReady() {
+  return Boolean(Spicetify.Player?.data && Spicetify.Platform.PlayerAPI);
+}
+
+async function waitUntil(isReady) {
+  while (!isReady()) await sleep(READY_CHECK_MS);
 }
 
 // One part that fails to start must not stop the others.
@@ -47,9 +50,7 @@ function startFeatures() {
   ArtistStore.start();
   AlbumStore.start();
   DistributorList.start();
-  Settings.changed.on((_, changedKeys) => {
-    if (changedKeys.has("storageLimitMb")) Database.enforceLimit();
-  });
+  Settings.onChange("storageLimitMb", Database.enforceLimit);
 
   start("Popups", Popups.start);
   start("Playing track", NowPlaying.start);
@@ -58,8 +59,9 @@ function startFeatures() {
   start("Track rows", TrackRows.start);
   start("Artist page", ArtistPage.start);
   start("Playlist rating", PlaylistRating.start);
+  DomWatcher.add(Tooltip.hideWhenTargetIsGone);
   start("Page updates", DomWatcher.start);
-  if (Settings.updateNotice) start("Update notice", () => Popups.showUpdateNotice(SettingsMenu.open));
+  if (Settings.updateNotice) start("Update notice", () => Popups.showUpdateNotice(SettingsWindow.open));
 }
 
 // Turning Basify off reloads Spotify's page, which then only gets the button. That removes every style, listener and
@@ -75,12 +77,12 @@ function applyPower() {
 }
 
 async function main() {
-  while (!isSpotifyReady()) await sleep(READY_CHECK_MS);
+  await waitUntil(isInterfaceReady);
   Settings.load();
-  start("Settings button", SettingsMenu.registerButton);
-  Settings.changed.on((_, changedKeys) => {
-    if (changedKeys.has("enabled")) applyPower();
-  });
+  start("Settings button", SettingsButton.start);
+  // Spotify can take several seconds to load the player, and longer when nothing was played yet.
+  await waitUntil(isPlayerReady);
+  Settings.onChange("enabled", applyPower);
   applyPower();
 }
 

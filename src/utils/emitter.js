@@ -1,3 +1,5 @@
+import { Log } from "./log.js";
+
 export class Emitter {
   listeners = new Set();
 
@@ -11,7 +13,7 @@ export class Emitter {
       try {
         listener(...args);
       } catch (error) {
-        console.error("[Basify] Listener failed:", error);
+        Log.error("Listener failed:", error);
       }
     }
   }

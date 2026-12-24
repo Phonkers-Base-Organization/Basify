@@ -1,5 +1,6 @@
 import { forEachLimit, withTimeout } from "../utils/async.js";
 import { toTrack } from "./player.js";
+import { createUri, isUri } from "./uri.js";
 
 const PAGE_SIZE = 2000;
 const TIMEOUT_MS = 30000;
@@ -13,7 +14,7 @@ async function fetchPage(uri, offset) {
 
 // All tracks of a playlist, without podcast episodes.
 export async function fetchPlaylistTracks(playlistId) {
-  const uri = `spotify:playlist:${playlistId}`;
+  const uri = createUri("playlist", playlistId);
   const first = await fetchPage(uri, 0);
   const total = first.totalLength ?? first.items.length;
   const pages = [first.items];
@@ -28,5 +29,5 @@ export async function fetchPlaylistTracks(playlistId) {
   return pages
     .flat()
     .map((entry) => toTrack(entry.track || entry))
-    .filter((track) => track && !track.uri.startsWith("spotify:episode:"));
+    .filter((track) => track && !isUri(track.uri, "episode"));
 }

@@ -32,7 +32,7 @@ export class PlaylistRating {
 
   static async open({ type, id }) {
     const playlistId = type === "playlist" ? id : null;
-    if (playlistId === (PlaylistRating.playlist?.id || null)) return;
+    if (playlistId === (PlaylistRating.playlist?.id ?? null)) return;
     clearTimeout(PlaylistRating.timer);
     PlaylistRating.timer = null;
     PlaylistRating.rating = null;
@@ -43,33 +43,40 @@ export class PlaylistRating {
 
     PlaylistRating.render();
     try {
-      const contents = fetchPlaylistTracks(playlistId);
-      // An error is handled below, where the contents are awaited.
-      contents.catch(() => {});
-      playlist.flags = await PlaylistStore.load(playlistId);
-      if (PlaylistRating.playlist !== playlist) return;
-      PlaylistRating.recalculate();
-      const tracks = await contents;
-      if (PlaylistRating.playlist !== playlist) return;
-      playlist.entries = tracks.map((track, index) => ({ key: track.uid || `${index}:${track.uri}`, track }));
-      await PlaylistRating.analyze(playlist);
+      await PlaylistRating.check(playlist);
       Diagnostics.ok(PART);
     } catch (error) {
       Diagnostics.fail(PART, error);
     }
-    if (PlaylistRating.playlist !== playlist) return;
+    if (!PlaylistRating.isOpen(playlist)) return;
     playlist.loading = false;
     PlaylistRating.recalculate();
     if (playlist.entries) PlaylistStore.save(playlistId, playlist.flags);
   }
 
-  static async analyze(playlist) {
-    const added = playlist.entries.filter(({ key }) => !playlist.flags.has(key)).map(({ track }) => track);
-    const known = playlist.entries.filter(({ key }) => playlist.flags.has(key)).map(({ track }) => track);
+  static isOpen(playlist) {
+    return PlaylistRating.playlist === playlist;
+  }
+
+  // Shows the saved rating at once, then compares the playlist with it. New tracks are checked first.
+  static async check(playlist) {
+    const contents = fetchPlaylistTracks(playlist.id);
+    // An error is handled where the contents are awaited.
+    contents.catch(() => {});
+    playlist.flags = await PlaylistStore.load(playlist.id);
+    if (!PlaylistRating.isOpen(playlist)) return;
+    PlaylistRating.recalculate();
+    const tracks = await contents;
+    if (!PlaylistRating.isOpen(playlist)) return;
+    playlist.entries = tracks.map((track, index) => ({ key: track.uid || `${index}:${track.uri}`, track }));
+
+    const added = [];
+    const known = [];
+    for (const { key, track } of playlist.entries) (playlist.flags.has(key) ? known : added).push(track);
     PlaylistRating.recalculate();
     const onProgress = PlaylistRating.schedule;
-    if (added.length) await TrackAnalyzer.load(added, { priority: Priority.playlist, onProgress });
-    if (known.length) await TrackAnalyzer.load(known, { priority: Priority.background, onProgress });
+    await TrackAnalyzer.load(added, { priority: Priority.playlist, onProgress });
+    await TrackAnalyzer.load(known, { priority: Priority.background, onProgress });
   }
 
   static schedule() {
@@ -100,14 +107,11 @@ export class PlaylistRating {
     playlist.flags = flags;
   }
 
-  static rate(flagsByUid, total) {
+  static rate(flagsByKey, total) {
     const mask = getFilterMask();
-    const count = (flag) => {
-      let amount = 0;
-      for (const flags of flagsByUid.values()) if (flags & flag) amount += 1;
-      return amount;
-    };
-    const checked = flagsByUid.size;
+    const allFlags = [...flagsByKey.values()];
+    const count = (wanted) => allFlags.filter((flags) => flags & wanted).length;
+    const checked = allFlags.length;
     const blocked = count(mask);
     return {
       hasFilters: mask !== 0,

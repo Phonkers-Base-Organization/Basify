@@ -1,4 +1,5 @@
 import { Emitter } from "../utils/emitter.js";
+import { Log } from "../utils/log.js";
 
 // Remembers which parts of Basify work right now. Each problem is logged once, not on every attempt.
 export class Diagnostics {
@@ -9,7 +10,7 @@ export class Diagnostics {
     if (Diagnostics.parts.get(part)?.ok) return;
     const wasBroken = Diagnostics.parts.has(part);
     Diagnostics.parts.set(part, { ok: true, detail: null });
-    if (wasBroken) console.info(`[Basify] Working again: ${part}`);
+    if (wasBroken) Log.info(`Working again: ${part}`);
     Diagnostics.changed.emit();
   }
 
@@ -18,7 +19,7 @@ export class Diagnostics {
     const known = Diagnostics.parts.get(part);
     if (known && !known.ok && known.detail === detail) return;
     Diagnostics.parts.set(part, { ok: false, detail });
-    console.warn(`[Basify] Not working: ${part}. ${detail}`);
+    Log.warn(`Not working: ${part}. ${detail}`);
     Diagnostics.changed.emit();
   }
 

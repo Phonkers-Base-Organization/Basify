@@ -1,6 +1,16 @@
-import { createElement, injectStyles } from "./styles.js";
+import { Colors } from "../constants/theme.js";
+import { centerOn, createElement, defineStyles } from "./styles.js";
 
 const SCREEN_MARGIN = 8;
+const GAP = 6;
+
+const injectStyles = defineStyles(
+  "tooltip",
+  `
+  .basify-tooltip { position: fixed; left: 0; top: 0; z-index: 99999; max-width: 320px; padding: 8px 12px; border: 1px solid ${Colors.border}; border-radius: 8px; background: ${Colors.surface}; color: ${Colors.textSoft}; font-size: 13px; font-weight: 500; line-height: 1.4; text-align: center; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity 0.1s ease; }
+  .basify-tooltip.is-visible { opacity: 1; }
+`,
+);
 
 export class Tooltip {
   static element = null;
@@ -14,41 +24,31 @@ export class Tooltip {
 
   static show(target, text) {
     if (!text) return;
-    Tooltip.injectStyles();
+    injectStyles();
     if (!Tooltip.element?.isConnected) {
       Tooltip.element = createElement("div", "basify-tooltip");
       Tooltip.element.setAttribute("role", "tooltip");
       document.body.appendChild(Tooltip.element);
     }
     Tooltip.target = target;
-    Tooltip.element.textContent = text;
+    const { element } = Tooltip;
+    element.textContent = text;
     const anchor = target.getBoundingClientRect();
-    const size = Tooltip.element.getBoundingClientRect();
-    const left = anchor.left + anchor.width / 2 - size.width / 2;
-    const above = anchor.top - size.height - 6;
-    Tooltip.element.style.left = `${Math.max(SCREEN_MARGIN, Math.min(left, innerWidth - size.width - SCREEN_MARGIN))}px`;
-    Tooltip.element.style.top = `${above >= SCREEN_MARGIN ? above : anchor.bottom + 6}px`;
-    Tooltip.element.classList.add("is-visible");
+    const { width, height } = element.getBoundingClientRect();
+    const above = anchor.top - height - GAP;
+    element.style.left = `${centerOn(anchor, width)}px`;
+    element.style.top = `${above >= SCREEN_MARGIN ? above : anchor.bottom + GAP}px`;
+    element.classList.add("is-visible");
   }
 
   static hide(target) {
-    if (target && target !== Tooltip.target) return;
+    if (target !== Tooltip.target) return;
     Tooltip.target = null;
     Tooltip.element?.classList.remove("is-visible");
   }
 
   // Rows and bars are recreated while the pointer rests on them, and then no "mouseleave" is sent.
   static hideWhenTargetIsGone() {
-    if (Tooltip.target && !Tooltip.target.isConnected) Tooltip.hide();
-  }
-
-  static injectStyles() {
-    injectStyles(
-      "basify-tooltip-style",
-      `
-      .basify-tooltip { position: fixed; left: 0; top: 0; z-index: 99999; max-width: 320px; padding: 8px 12px; border: 1px solid #424242; border-radius: 8px; background: #242424; color: #e3e8eb; font-size: 13px; font-weight: 500; line-height: 1.4; text-align: center; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity 0.1s ease; }
-      .basify-tooltip.is-visible { opacity: 1; }
-    `,
-    );
+    if (Tooltip.target && !Tooltip.target.isConnected) Tooltip.hide(Tooltip.target);
   }
 }

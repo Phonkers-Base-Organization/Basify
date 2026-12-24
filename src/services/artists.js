@@ -1,3 +1,4 @@
+import { DAY_MS } from "../constants/time.js";
 import { Artist } from "../models/Artist.js";
 import { Diagnostics } from "../spotify/diagnostics.js";
 import { chunk } from "../utils/async.js";
@@ -7,10 +8,9 @@ import { ARTISTS_PER_PAGE, ARTISTS_PER_REQUEST, PhonkersbaseApi, Priority } from
 
 const STORE = "artists";
 const FULL_LIST_ID = "fullArtistList";
-const HOUR_MS = 60 * 60 * 1000;
-export const VISIBLE_MAX_AGE_MS = 24 * HOUR_MS;
-export const PLAYLIST_MAX_AGE_MS = 7 * 24 * HOUR_MS;
-const FULL_LIST_MAX_AGE_MS = 24 * HOUR_MS;
+const VISIBLE_MAX_AGE_MS = DAY_MS;
+export const PLAYLIST_MAX_AGE_MS = 7 * DAY_MS;
+const FULL_LIST_MAX_AGE_MS = DAY_MS;
 // Above this many missing artists, downloading the whole list takes fewer requests than asking for them.
 const FULL_LIST_THRESHOLD = 2700;
 
@@ -30,39 +30,32 @@ export class ArtistStore {
     Database.evicted.on(() => ArtistStore.setFullListDate(0));
   }
 
-  static peek(id) {
-    return ArtistStore.artists.get(id) || null;
+  // `knownName` is used when PhonkersBase has no name for the artist.
+  static peek(id, knownName = null) {
+    const artist = ArtistStore.artists.get(id);
+    if (!artist) return null;
+    artist.name ||= knownName;
+    return artist;
   }
 
-  // Loads artists from memory, disk or PhonkersBase, in that order. Outdated entries are returned at once and
-  // refreshed in the background. Artists that could not be loaded are left out of the result.
+  // Loads artists from memory, disk or PhonkersBase, in that order. Outdated entries stay in use and are refreshed in
+  // the background. Artists that could not be loaded stay unknown.
   static async load(ids, { priority = Priority.visible, maxAgeMs = VISIBLE_MAX_AGE_MS, onProgress } = {}) {
     const uniqueIds = [...new Set(ids)].filter(Boolean);
     const notInMemory = uniqueIds.filter((id) => !ArtistStore.artists.has(id));
     if (notInMemory.length) {
-      const saved = await Database.getMany(STORE, notInMemory);
-      for (const [id, record] of saved) {
+      for (const [id, record] of await Database.getMany(STORE, notInMemory)) {
         if (!ArtistStore.artists.has(id)) ArtistStore.artists.set(id, new Artist(record));
       }
       onProgress?.();
     }
 
     const missing = uniqueIds.filter((id) => !ArtistStore.artists.has(id));
-    const outdated = uniqueIds.filter((id) => {
-      const artist = ArtistStore.artists.get(id);
-      return artist && Date.now() - artist.updatedAt > maxAgeMs;
-    });
+    const outdated = uniqueIds.filter((id) => Date.now() - ArtistStore.artists.get(id)?.updatedAt > maxAgeMs);
     if (missing.length) await ArtistStore.request(missing, priority, onProgress);
     if (outdated.length) {
       ArtistStore.request(outdated, priority >= Priority.playlist ? Priority.background : priority);
     }
-
-    const result = new Map();
-    for (const id of uniqueIds) {
-      const artist = ArtistStore.artists.get(id);
-      if (artist) result.set(id, artist);
-    }
-    return result;
   }
 
   static async request(ids, priority, onProgress) {

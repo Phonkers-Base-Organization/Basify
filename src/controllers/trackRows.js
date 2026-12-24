@@ -1,3 +1,5 @@
+import { Colors, fade } from "../constants/theme.js";
+import { t } from "../locales/index.js";
 import { TrackAnalyzer } from "../services/analyzer.js";
 import { ArtistStore } from "../services/artists.js";
 import { DistributorList } from "../services/distributors.js";
@@ -7,14 +9,23 @@ import { Diagnostics } from "../spotify/diagnostics.js";
 import { getLinkId, getRowTrackUri, getTrackRows, Selectors } from "../spotify/dom.js";
 import { DomWatcher } from "../spotify/domWatcher.js";
 import { fetchTracks } from "../spotify/metadata.js";
-import { BasifyI18n } from "../locales/index.js";
-import { ArtistNameRenderer, describeArtist } from "../ui/ArtistName.js";
-import { createElement, injectStyles } from "../ui/styles.js";
+import { isUri } from "../spotify/uri.js";
+import { ArtistNameRenderer, describeArtist, EXTRAS_CLASS } from "../ui/ArtistName.js";
+import { createElement, defineStyles } from "../ui/styles.js";
 
 const PART = "Track rows";
 const RETRY_MS = 30000;
 const MARKS_CLASS = "basify-row-marks";
 const BLOCKED_CLASS = "basify-blocked-row";
+
+const injectStyles = defineStyles(
+  "track-rows",
+  `
+  .${BLOCKED_CLASS} { opacity: 0.4; background: ${fade(Colors.redDark, 12)}; transition: opacity 0.2s ease; }
+  .${BLOCKED_CLASS}:hover { opacity: 0.8; }
+  .${MARKS_CLASS} { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
+`,
+);
 
 // Marks tracks in playlists, albums, artist pages and other track lists. Tracks are identified only by Spotify ID.
 export class TrackRows {
@@ -41,7 +52,7 @@ export class TrackRows {
     for (const row of getTrackRows()) {
       const uri = getRowTrackUri(row);
       if (row.querySelector(Selectors.rowTitle)) trackLinks += 1;
-      if (!uri?.startsWith("spotify:track:")) {
+      if (!isUri(uri, "track")) {
         if (row.dataset.basifyRow) TrackRows.clean(row);
         continue;
       }
@@ -90,18 +101,18 @@ export class TrackRows {
       Boolean(row.querySelector(Selectors.albumLink)),
     ].join("|");
     // Marks can disappear when Spotify redraws a row, so their number is checked too.
-    const marks = row.querySelectorAll(`.${MARKS_CLASS}, .basify-artist-extras`).length;
+    const marks = row.querySelectorAll(`.${MARKS_CLASS}, .${EXTRAS_CLASS}`).length;
     if (row.dataset.basifyRow === signature && Number(row.dataset.basifyMarks) === marks) return;
 
     TrackRows.clean(row);
-    TrackRows.injectStyles();
+    injectStyles();
     if (verdict) {
       TrackRows.drawArtists(row, links, verdict);
       TrackRows.drawDistributor(row, verdict);
       row.classList.toggle(BLOCKED_CLASS, verdict.shouldSkip());
     }
     row.dataset.basifyRow = signature;
-    row.dataset.basifyMarks = row.querySelectorAll(`.${MARKS_CLASS}, .basify-artist-extras`).length;
+    row.dataset.basifyMarks = row.querySelectorAll(`.${MARKS_CLASS}, .${EXTRAS_CLASS}`).length;
   }
 
   static drawArtists(row, links, verdict) {
@@ -133,7 +144,7 @@ export class TrackRows {
     marks.appendChild(
       ArtistNameRenderer.createShape(
         "blockedDistributor",
-        () => `${BasifyI18n.t("trust.blockedDistributor")}: ${verdict.distributors.join(", ")}`,
+        () => `${t("trust.blockedDistributor")}: ${verdict.distributors.join(", ")}`,
       ),
     );
     if (visibleAlbum === target) target.after(marks);
@@ -144,19 +155,8 @@ export class TrackRows {
     row.classList.remove(BLOCKED_CLASS);
     row.querySelectorAll(`.${MARKS_CLASS}`).forEach((element) => element.remove());
     row.querySelectorAll("[data-basify-artist]").forEach(ArtistNameRenderer.reset);
-    row.querySelectorAll(".basify-artist-extras").forEach((element) => element.remove());
+    row.querySelectorAll(`.${EXTRAS_CLASS}`).forEach((element) => element.remove());
     delete row.dataset.basifyRow;
     delete row.dataset.basifyMarks;
-  }
-
-  static injectStyles() {
-    injectStyles(
-      "basify-track-rows-style",
-      `
-      .${BLOCKED_CLASS} { opacity: 0.4; background: rgba(114, 52, 51, 0.12); transition: opacity 0.2s ease; }
-      .${BLOCKED_CLASS}:hover { opacity: 0.8; }
-      .${MARKS_CLASS} { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
-    `,
-    );
   }
 }

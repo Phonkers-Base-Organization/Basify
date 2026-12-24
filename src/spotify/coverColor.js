@@ -1,26 +1,30 @@
+import { withTimeout } from "../utils/async.js";
+
 const SAMPLE_SIZE = 48;
 const COLOR_STEP = 24;
 const TIMEOUT_MS = 4000;
 const MAX_REMEMBERED = 500;
+const DARKEST = 25;
+const BRIGHTEST = 235;
+// For covers that are only black or only white.
+const DARK_COVER = "rgb(48, 48, 48)";
+const LIGHT_COVER = "rgb(168, 168, 168)";
+
 const colors = new Map();
 
-function loadImage(url) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const timer = setTimeout(() => reject(new Error("Cover took too long to load")), TIMEOUT_MS);
-    image.crossOrigin = "anonymous";
-    image.onload = () => {
-      clearTimeout(timer);
-      resolve(image);
-    };
-    image.onerror = () => {
-      clearTimeout(timer);
-      reject(new Error("Cover could not be loaded"));
-    };
-    image.src = url;
+async function loadImage(url) {
+  const image = new Image();
+  const loaded = new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error("Cover could not be loaded"));
   });
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  await withTimeout(loaded, TIMEOUT_MS, "Loading a cover");
+  return image;
 }
 
+// The most common colour of the cover. Similar colours count as one, and nearly black or white parts are left out.
 function findDominantColor(image) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SAMPLE_SIZE;
@@ -28,18 +32,18 @@ function findDominantColor(image) {
   context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
   const pixels = context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data;
   const counts = new Map();
-  let average = 0;
+  let totalBrightness = 0;
   for (let i = 0; i < pixels.length; i += 4) {
-    const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
-    const brightness = (rgb[0] + rgb[1] + rgb[2]) / 3;
-    average += brightness;
-    if (brightness < 25 || brightness > 235) continue;
-    const color = rgb.map((value) => Math.min(255, Math.round(value / COLOR_STEP) * COLOR_STEP)).join(", ");
+    const channels = [...pixels.subarray(i, i + 3)];
+    const brightness = channels.reduce((sum, value) => sum + value) / 3;
+    totalBrightness += brightness;
+    if (brightness < DARKEST || brightness > BRIGHTEST) continue;
+    const color = channels.map((value) => Math.min(255, Math.round(value / COLOR_STEP) * COLOR_STEP)).join(", ");
     counts.set(color, (counts.get(color) || 0) + 1);
   }
-  if (counts.size) return `rgb(${[...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0]})`;
-  // The cover is only black or white.
-  return average / (SAMPLE_SIZE * SAMPLE_SIZE) > 128 ? "rgb(168, 168, 168)" : "rgb(48, 48, 48)";
+  if (!counts.size) return totalBrightness / SAMPLE_SIZE ** 2 > 128 ? LIGHT_COVER : DARK_COVER;
+  const [color] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
+  return `rgb(${color})`;
 }
 
 // Dominant colour of a cover, or null when the cover can't be loaded. Each cover is only analysed once.

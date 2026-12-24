@@ -1,8 +1,9 @@
+import { getSpotifyLanguage, LOCALES } from "../locales/language.js";
 import { Emitter } from "../utils/emitter.js";
-import { getSpotifyLanguage } from "../locales/language.js";
+import { Log } from "../utils/log.js";
 
 const SETTINGS_KEY = "Basify:settings";
-const LEGACY_KEYS = ["Basify:data"];
+const LEGACY_KEY = "Basify:data";
 const SETTINGS_VERSION = 3;
 
 export const STORAGE_LIMITS_MB = [25, 50, 100, 250];
@@ -46,13 +47,23 @@ function sanitize(candidate) {
   for (const key of Object.keys(defaults)) {
     if (typeof candidate?.[key] === typeof defaults[key]) settings[key] = candidate[key];
   }
-  if (!["en", "uk"].includes(settings.locale)) settings.locale = defaults.locale;
+  if (!LOCALES.includes(settings.locale)) settings.locale = defaults.locale;
   settings.popupMode = OLD_POPUP_MODES[settings.popupMode] || settings.popupMode;
   if (!POPUP_MODES.includes(settings.popupMode)) settings.popupMode = defaults.popupMode;
   if (!STORAGE_LIMITS_MB.includes(settings.storageLimitMb)) settings.storageLimitMb = defaults.storageLimitMb;
   settings.popupDurationMs = clampInteger(settings.popupDurationMs, 1000, 60000, defaults.popupDurationMs);
   settings.visibleToastLimit = clampInteger(settings.visibleToastLimit, 1, MAX_VISIBLE_POPUPS, MAX_VISIBLE_POPUPS);
   return settings;
+}
+
+function parse(savedValue) {
+  if (!savedValue) return null;
+  try {
+    return JSON.parse(savedValue);
+  } catch {
+    Log.warn("Saved settings could not be read, using defaults.");
+    return null;
+  }
 }
 
 export class Settings {
@@ -68,48 +79,36 @@ export class Settings {
   // Data from an older version is reduced to its settings and then deleted, so nothing unused stays behind.
   static load() {
     const storage = Spicetify.LocalStorage;
-    const saved = Settings.parse(storage.get(SETTINGS_KEY));
-    const legacyKeys = LEGACY_KEYS.filter((key) => storage.get(key) != null);
-    const outdated = storage.get(SETTINGS_KEY) != null && saved?.version !== SETTINGS_VERSION;
+    const savedValue = storage.get(SETTINGS_KEY);
+    const legacyValue = storage.get(LEGACY_KEY);
+    const saved = parse(savedValue);
+    const hasLegacyData = legacyValue != null;
+    const isOutdated = savedValue != null && saved?.version !== SETTINGS_VERSION;
 
-    let source = saved?.settings;
-    if (!source && legacyKeys.length) source = Settings.parse(storage.get(legacyKeys[0]))?.settings;
+    Settings.current = sanitize(saved?.settings ?? parse(legacyValue)?.settings);
+    Settings.updateNotice = Boolean(saved?.updateNotice) || hasLegacyData || isOutdated;
+    if (!saved || hasLegacyData || isOutdated) Settings.save();
+    if (!hasLegacyData) return;
 
-    Settings.current = sanitize(source);
-    Settings.updateNotice = Boolean(saved?.updateNotice || legacyKeys.length || outdated);
-    if (!saved || legacyKeys.length || outdated) Settings.save();
-
-    for (const key of legacyKeys) {
-      storage.remove(key);
-      if (storage.get(key) != null)
-        console.warn(`[Basify] Could not delete old data "${key}", trying again next time.`);
-    }
+    storage.remove(LEGACY_KEY);
+    if (storage.get(LEGACY_KEY) != null) Log.warn("Could not delete old data, trying again next time.");
     // Old data can fill the whole storage, so the first save may only succeed after it is gone.
-    if (legacyKeys.length) Settings.save();
+    Settings.save();
   }
 
-  static parse(rawValue) {
-    if (!rawValue) return null;
-    try {
-      return JSON.parse(rawValue);
-    } catch {
-      console.warn("[Basify] Saved settings could not be read, using defaults.");
-      return null;
-    }
+  // Calls the listener after a change of this setting.
+  static onChange(key, listener) {
+    return Settings.changed.on((settings, changedKeys) => {
+      if (changedKeys.has(key)) listener(settings[key]);
+    });
   }
 
   static save() {
+    const data = { version: SETTINGS_VERSION, updateNotice: Settings.updateNotice, settings: Settings.current };
     try {
-      Spicetify.LocalStorage.set(
-        SETTINGS_KEY,
-        JSON.stringify({
-          version: SETTINGS_VERSION,
-          updateNotice: Settings.updateNotice,
-          settings: Settings.current,
-        }),
-      );
+      Spicetify.LocalStorage.set(SETTINGS_KEY, JSON.stringify(data));
     } catch (error) {
-      console.error("[Basify] Settings could not be saved:", error);
+      Log.error("Settings could not be saved:", error);
     }
   }
 

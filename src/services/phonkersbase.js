@@ -1,24 +1,37 @@
-import { Settings } from "./settings.js";
+import { PHONKERSBASE_API_URL } from "../constants/links.js";
+import { MINUTE_MS, SECOND_MS } from "../constants/time.js";
 import { Diagnostics } from "../spotify/diagnostics.js";
 import { sleep } from "../utils/async.js";
+import { Settings } from "./settings.js";
 
-const API_URL = "https://api.phonkersbase.com/api/v1";
 const PART = "PhonkersBase connection";
 // The API allows 50 requests per minute for one IP address. A few are left unused as a safety margin.
 const REQUESTS_PER_MINUTE = 50;
 const BUCKET_SIZE = 46;
 const MAX_PARALLEL = 4;
+// The playing track may use more connections, so it never waits for a playlist.
+const MAX_PARALLEL_PLAYING = 6;
 const TIMEOUT_MS = 15000;
 const RETRY_DELAYS_MS = [1000, 4000];
 const RATE_LIMIT_PAUSE_MS = 10000;
 
 export const ARTISTS_PER_REQUEST = 50;
 export const ARTISTS_PER_PAGE = 200;
+const ORGANISATIONS_PER_PAGE = 500;
 
 export const Priority = { playing: 0, visible: 1, playlist: 2, background: 3 };
 
 // Requests that must stay available for more urgent work before a job of this priority may start.
 const RESERVED_REQUESTS = [0, 4, 8, 16];
+
+class ApiError extends Error {
+  // `retryAfterMs` is only set when PhonkersBase asks for a pause.
+  constructor(message, { isTemporary = true, retryAfterMs = null } = {}) {
+    super(message);
+    this.isTemporary = isTemporary;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 
 export class PhonkersbaseApi {
   static jobs = [];
@@ -43,7 +56,7 @@ export class PhonkersbaseApi {
   }
 
   static fetchOrganisations(offset, priority) {
-    return PhonkersbaseApi.enqueue(`/organisation/all?limit=500&offset=${offset}`, priority);
+    return PhonkersbaseApi.enqueue(`/organisation/all?limit=${ORGANISATIONS_PER_PAGE}&offset=${offset}`, priority);
   }
 
   // The returned job has a `promise`. Lowering its `priority` number moves it forward while it waits.
@@ -63,7 +76,7 @@ export class PhonkersbaseApi {
 
   static refill() {
     const now = Date.now();
-    const gained = ((now - PhonkersbaseApi.refilledAt) / 60000) * REQUESTS_PER_MINUTE;
+    const gained = ((now - PhonkersbaseApi.refilledAt) / MINUTE_MS) * REQUESTS_PER_MINUTE;
     PhonkersbaseApi.tokens = Math.min(BUCKET_SIZE, PhonkersbaseApi.tokens + gained);
     PhonkersbaseApi.refilledAt = now;
   }
@@ -78,12 +91,11 @@ export class PhonkersbaseApi {
     }
     while (PhonkersbaseApi.jobs.length) {
       const job = PhonkersbaseApi.jobs.reduce((best, item) => (item.priority < best.priority ? item : best));
-      // The playing track may use one extra connection, so it never waits for a playlist.
-      const parallelLimit = job.priority === Priority.playing ? MAX_PARALLEL + 2 : MAX_PARALLEL;
+      const parallelLimit = job.priority === Priority.playing ? MAX_PARALLEL_PLAYING : MAX_PARALLEL;
       if (PhonkersbaseApi.running >= parallelLimit) return;
       const needed = 1 + RESERVED_REQUESTS[job.priority];
       if (PhonkersbaseApi.tokens < needed) {
-        const waitMs = ((needed - PhonkersbaseApi.tokens) / REQUESTS_PER_MINUTE) * 60000;
+        const waitMs = ((needed - PhonkersbaseApi.tokens) / REQUESTS_PER_MINUTE) * MINUTE_MS;
         PhonkersbaseApi.timer = setTimeout(PhonkersbaseApi.run, waitMs + 20);
         return;
       }
@@ -100,13 +112,13 @@ export class PhonkersbaseApi {
       job.resolve(await PhonkersbaseApi.send(job.path));
       Diagnostics.ok(PART);
     } catch (error) {
-      if (error.rateLimited) {
+      if (error.retryAfterMs) {
         PhonkersbaseApi.pausedUntil = Date.now() + error.retryAfterMs;
         PhonkersbaseApi.tokens = 0;
       }
-      const canRetry = error.rateLimited || error.temporary;
-      if (canRetry && job.attempts < RETRY_DELAYS_MS.length) {
-        const delayMs = error.rateLimited ? 0 : RETRY_DELAYS_MS[job.attempts];
+      if (error.isTemporary && job.attempts < RETRY_DELAYS_MS.length) {
+        // A pause already delays every request.
+        const delayMs = error.retryAfterMs ? 0 : RETRY_DELAYS_MS[job.attempts];
         job.attempts += 1;
         PhonkersbaseApi.requeue(job, delayMs);
       } else {
@@ -128,27 +140,20 @@ export class PhonkersbaseApi {
 
   // An error reply is never mistaken for "not found": only a valid list of items counts as an answer.
   static async send(path) {
-    let response;
-    try {
-      response = await fetch(API_URL + path, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch (error) {
-      throw Object.assign(new Error(`No answer (${error.name})`), { temporary: true });
-    }
+    const response = await fetch(PHONKERSBASE_API_URL + path, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch((error) => {
+      throw new ApiError(`No answer (${error.name})`);
+    });
     if (response.status === 429) {
       const seconds = Number(response.headers.get("Retry-After"));
-      throw Object.assign(new Error("Too many requests"), {
-        rateLimited: true,
-        retryAfterMs: seconds > 0 ? seconds * 1000 : RATE_LIMIT_PAUSE_MS,
-      });
+      const retryAfterMs = seconds > 0 ? seconds * SECOND_MS : RATE_LIMIT_PAUSE_MS;
+      throw new ApiError("Too many requests", { retryAfterMs });
     }
-    if (!response.ok) {
-      throw Object.assign(new Error(`Error ${response.status}`), { temporary: response.status >= 500 });
-    }
+    if (!response.ok) throw new ApiError(`Error ${response.status}`, { isTemporary: response.status >= 500 });
     const body = await response.json().catch(() => null);
-    if (!Array.isArray(body?.items)) throw Object.assign(new Error("Unexpected answer"), { temporary: true });
+    if (!Array.isArray(body?.items)) throw new ApiError("Unexpected answer");
     return body;
   }
 }
