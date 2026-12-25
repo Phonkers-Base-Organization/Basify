@@ -1,12 +1,13 @@
 {
   "name": "basify",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite build --watch"
+    "dev": "vite build --watch",
+    "check:spotify": "node scripts/checkSpotify.js"
   },
   "devDependencies": {
-    "vite": "^8.0.16"
+    "vite": "^8.4.5"
   }
 }

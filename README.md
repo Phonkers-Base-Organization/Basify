@@ -2,234 +2,164 @@
 
 # Basify
 
-Basify is a Spicetify extension that helps you avoid tracks connected to russian music infrastructure.
+**English** · [Українська](https://github.com/Phonkers-Base-Organization/Basify/blob/main/assets/UK_README.md)
 
-The extension gets artist and distributor information from [Phonkersbase](https://www.phonkersbase.com/en), checks the currently playing Spotify track, and can react based on your selected Basify settings.
+A Spicetify extension that helps you avoid music connected to russia. Basify checks the artists and distributor of each track in [Phonkersbase](https://www.phonkersbase.com/en), skips what you don't want to hear, and shows you who you are listening to.
 
-Basify is built for users who want a safer and clearer Spotify experience when artist origin, distributor information, and links to the russian market matter.
+## What it does
 
-## What Basify does
+- **Skips tracks** by blocked artists and distributors, and removes them from the queue before they start. You can also skip artists marked "Be careful" or with an unconfirmed origin.
+- **Explains skips** in popups, and merges long runs into one list.
+- **Marks artists** with colors and shapes in the playing bar, the right sidebar, and track lists. The bar and the sidebar also show country flags.
+- **Lights up** the playing bar and the right sidebar in the track's trust color.
+- **Rates playlists** from 0 to 100%, based on your skip filters.
+- **Adds countries and trust labels** to artist pages.
 
-Basify can be configured from its settings menu to:
+## Compatibility
 
-- Skip tracks by blocked artists.
-- Skip tracks released by blocked distributors.
-- Skip artists marked with a warning trust label.
-- Skip artists with unconfirmed country of origin.
-- Show a popup explaining why a track was skipped.
-- Add trust/status indicators next to artist names in the Now Playing bar.
-- Add country flags next to artist names in the Now Playing bar.
-- Change the Now Playing bar background based on the current track’s trust level.
-- Add country and trust information to Spotify artist pages.
-- Use English or Ukrainian interface text.
+| System  | Status                      |
+| ------- | --------------------------- |
+| Windows | Tested                      |
+| macOS   | Tested                      |
+| Linux   | Should work, not tested yet |
 
-All artist trust and country information is taken from [Phonkersbase](https://www.phonkersbase.com/en).
+You need the desktop app from the [Spotify website](https://www.spotify.com/download/). Spicetify doesn't work with Spotify from the Microsoft Store or Snap.
 
-## Important compatibility note
+## Installation
 
-Basify works through Spicetify, so it requires the official Spotify Desktop app.
+### 1. Install Spicetify
 
-At the moment, we do not know how to install Spicetify on Spotify Launcher. The recommended approach is to use the official Spotify Desktop app from the [Spotify website](https://www.spotify.com/download/).
-
-Spicetify does **not** work with the Spotify version installed from the Microsoft Store. If you installed Spotify from the Microsoft Store, uninstall it and install Spotify Desktop from the [official Spotify website](https://www.spotify.com/download/) instead.
-
-For full Spicetify setup details, use the [official Spicetify installation guide](https://spicetify.app/docs/getting-started.html).
-
-## Installation through Spicetify Marketplace
-
-This is the easiest installation method once Basify is available in the Spicetify Marketplace.
-
-**Recommended:** install Basify through Marketplace to receive automatic updates.
-
-### 1. Install Spotify Desktop
-
-Install the official Spotify Desktop app from the [Spotify website](https://www.spotify.com/download/). Do not use the Microsoft Store version.
-
-### 2. Install Spicetify and Marketplace
-
-Follow the [official Spicetify installation guide](https://spicetify.app/docs/getting-started.html). The guide contains the latest commands for your operating system.
-
-Common install commands:
-
-Windows PowerShell:
-
-Open **Windows PowerShell with normal user privileges**. Do **not** run it as Administrator unless the official Spicetify guide specifically tells you to.
+**Windows** — in PowerShell, not as administrator:
 
 ```powershell
 iwr -useb https://raw.githubusercontent.com/spicetify/cli/main/install.ps1 | iex
 ```
 
-macOS / Linux:
+**macOS / Linux** — in a terminal:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/spicetify/cli/main/install.sh | sh
 ```
 
-When the Spicetify installer asks whether to install Marketplace, type `yes` and press Enter. Marketplace is recommended because Basify updates automatically through it.
+Agree when the installer offers to add **Marketplace**. If something goes wrong, see the [Spicetify guide](https://spicetify.app/docs/getting-started).
 
-### 3. Open Marketplace in Spotify
+### 2. Install Basify
 
-Open Spotify and select **Marketplace** from the sidebar.
+Open Marketplace with the cart button at the top of Spotify:
 
-![Open Spicetify Marketplace](assets/screenshots/marketplace-open-marketplace.png)
+![Marketplace button in Spotify](assets/screenshots/marketplace-open-marketplace.png)
 
-### 4. Find Basify
+Find **Basify** in the **Extensions** tab and click the download button. It will update automatically.
 
-Open the **Extensions** tab and search for **Basify**.
+![Basify in Marketplace](assets/screenshots/marketplace-install-basify-en.png)
 
-![Search for Basify](assets/screenshots/marketplace-search-basify.png)
+Basify and Basify UA are the same extension, so you only need one of them.
 
-### 5. Install Basify
+### Manual installation
 
-Click **Install**. Restart Spotify if the extension does not appear immediately.
+1. Download [`Basify.js`](https://github.com/Phonkers-Base-Organization/Basify/blob/main/Basify.js).
+2. Run `spicetify config-dir` to open the Spicetify folder, and put the file into `Extensions`:
 
-![Install Basify from Marketplace](assets/screenshots/marketplace-install-basify-en.png)
+   ```text
+   %APPDATA%\spicetify (Windows) | ~/.config/spicetify (macOS / Linux)
+   ├── CustomApps
+   ├── Extensions
+   │   └── Basify.js   ← here
+   ├── Themes
+   └── config-xpui.ini
+   ```
 
-If Basify does not appear in Marketplace yet, use the manual installation method below.
+3. Turn the extension on:
 
-## Manual installation
+   ```bash
+   spicetify config extensions Basify.js
+   spicetify apply
+   ```
 
-### 1. Install Spotify Desktop & Spicetify with Marketplace
+To update it later, replace the file and run `spicetify apply`.
 
-Follow steps 1 and 2 from the Marketplace installation guide above to install Spotify Desktop, Spicetify, and Spicetify Marketplace.
+## Settings
 
-### 2. Open the Spicetify config folder
+Basify adds a button to Spotify's top bar. **Left-click** opens the settings, **right-click** opens the on/off switch.
 
-Run:
+| Section         | What you can change                                       |
+| --------------- | --------------------------------------------------------- |
+| Language        | English or Ukrainian                                      |
+| Skipping        | Turns skipping on or off                                  |
+| Skip filters    | What to skip: blocked, warning, or unknown artists        |
+| Popup           | Style, duration, and how many are visible at once         |
+| Playing track   | Color of the playing bar and glow of the right sidebar    |
+| Artist names    | Colors, shapes, and flags                                 |
+| Playlist Safety | Rating on playlist pages                                  |
+| Storage         | Space for saved data, clearing it, and resetting settings |
+| Diagnostics     | Shows which parts of Basify work and what is wrong if not |
 
-```bash
-spicetify config-dir
-```
+## Trust labels
 
-This opens the folder where Spicetify stores its configuration.
+| Label                | Mark            | Skipped           |
+| -------------------- | --------------- | ----------------- |
+| Our pride            | Blue crown      | No                |
+| Based                | Purple star     | No                |
+| You can listen       | Green circle    | No                |
+| Be careful           | Yellow triangle | If you turn it on |
+| Don't listen         | Red square      | Yes, by default   |
+| Blocked distributor  | Red square      | Yes, by default   |
+| Origin not confirmed | Grey globe      | If you turn it on |
+| No artist info       | Dark grey globe | No                |
 
-![Open Spicetify config folder](assets/screenshots/manual-config-folder.png)
+## Troubleshooting
 
-### 3. Copy Basify into the Extensions folder
-
-Put `Basify.js` into the Spicetify `Extensions` folder in opened window from step above.
-
-![Copy Basify.js into Extensions](assets/screenshots/manual-enable-basify.png)
-
-### 4. Enable the extension
-
-Run:
-
-```bash
-spicetify config extensions Basify.js
-spicetify apply
-```
-
-Restart Spotify after applying the extension.
-
-## Updates
-
-### Marketplace updates
-
-**Marketplace installations update automatically through Spicetify Marketplace.**
-
-If Basify was installed through Marketplace, you do not need to manually replace `Basify.js` for normal extension updates.
-
-### Manual updates
-
-If Basify was installed manually, download the latest `Basify.js`, replace the old file in the Spicetify `Extensions` folder, and run:
-
-```bash
-spicetify apply
-```
-
-### Spotify updates and Spicetify
-
-Spotify Desktop updates can overwrite or change files that Spicetify modifies. When this happens, Basify or other Spicetify extensions may temporarily disappear, stop loading, or behave incorrectly.
-
-After every Spotify update, re-apply Spicetify:
-
-```bash
-spicetify backup apply
-```
-
-If Spotify still looks broken, Marketplace is missing, or extensions do not load, try a full restore and re-apply:
-
-```bash
-spicetify restore backup apply
-```
-
-If Spicetify itself is outdated, update it:
+**Basify disappeared after a Spotify update.** Update Spicetify and apply it again:
 
 ```bash
 spicetify update
-```
-
-Then apply Spicetify again:
-
-```bash
 spicetify backup apply
 ```
 
-If Basify disappeared after a Spotify or Spicetify update, install it again from Marketplace. If you installed Basify manually, copy the latest `Basify.js` back into the Spicetify `Extensions` folder and run:
+If that doesn't help, run `spicetify restore backup apply`. Spicetify may also need some time to support a new Spotify version, see its [FAQ](https://spicetify.app/docs/faq).
 
-```bash
-spicetify config extensions Basify.js
-spicetify apply
-```
+**Only a part of Basify stopped working.** Open **Diagnostics** in the settings.
 
-If no Spicetify update is available yet, the new Spotify version may not be supported by Spicetify. In that case, check the [official Spicetify installation guide](https://spicetify.app/docs/getting-started.html) and [official Spicetify FAQ](https://spicetify.app/docs/faq.html) for the latest instructions.
+**Tracks aren't skipped on another device.** Basify only skips music playing on the computer it runs on.
 
-## Removing Basify
-
-Run:
+**Removing Basify.** Remove it in Marketplace. If you installed it manually:
 
 ```bash
 spicetify config extensions Basify.js-
 spicetify apply
 ```
 
-You can also remove `Basify.js` from the `Extensions` folder after disabling it.
+## For developers
 
-## Settings
+You need Node.js 20.19+ or 22.12+ and Spicetify.
 
-Basify adds a settings button to Spotify’s top bar.
+```bash
+npm install
+npm run build
+```
 
-Available settings include:
+You don't have to copy anything: each build puts `Basify.js` into the right folder by itself.
 
-- **Language** — choose English or Ukrainian.
-- **Skip tracks** — enable or disable automatic skipping.
-- **Skip filters** — choose whether to skip blocked, warning, or unknown artists.
-- **Popup** — show or hide skip popups, change popup duration, and control how many popups can be visible at once.
-- **Flags** — choose flag display style.
-- **Now Playing Bar** — enable or disable background highlighting, artist name colouring, status shapes, and artist flags.
-- **Storage** — change how many artists are stored locally.
-- **Reset** — restore Basify settings to default.
+```text
+src/  ──build──▶  Basify.js  ──copy──▶  spicetify/Extensions/Basify.js
+```
 
-## Trust labels
+| System        | Folder                           |
+| ------------- | -------------------------------- |
+| Windows       | `%APPDATA%\spicetify\Extensions` |
+| macOS / Linux | `~/.config/spicetify/Extensions` |
 
-Basify uses trust labels from Phonkersbase:
+If your Spicetify folder is somewhere else, set its path in `SPICETIFY_CONFIG`. Before the first launch, turn the extension on as in step 3 of the manual installation. After that, `spicetify apply` loads a new build.
 
-- **Our pride**
-- **Based**
-- **You can listen**
-- **Be careful**
-- **Don’t listen**
-- **Origin not confirmed**
-- **No artist info**
-- **Blocked distributor**
+| Command                 | What it does                                              |
+| ----------------------- | --------------------------------------------------------- |
+| `npm run dev`           | Builds and copies again after every change                |
+| `spicetify watch -e`    | Reloads Spotify after every new build                     |
+| `npm run check:spotify` | Checks that Spotify still has everything Basify relies on |
 
-Depending on your settings, Basify can skip tracks based on blocked artists, warning artists, unknown origin, and blocked distributors.
+## Help
 
-## Help and artist reports
+- Questions about Basify or Phonkersbase: [Discord](https://discord.gg/gqy4Zp7wrb)
+- Add or correct an artist: [report form](https://tally.so/r/wdpG7A)
 
-Need help with Phonkersbase data, artist information, or Basify-related questions? Join the [Phonkersbase Discord server](https://discord.gg/gqy4Zp7wrb).
-
-If you found an artist that should be reviewed, added, or corrected in the Phonkersbase database, submit a report through the [artist report form](https://tally.so/r/wdpG7A). Reports are reviewed by the Phonkersbase team before being added to the database.
-
-## Notes
-
-Basify only skips when Spotify is playing on the current device. This prevents the extension from controlling playback on another device when Spotify Connect is active.
-
-Basify depends on Spotify and Spicetify internal APIs. Spotify updates can sometimes break Spicetify extensions; see the update instructions above if Basify stops loading.
-
-## Credits
-
-Powered by [Phonkersbase](https://www.phonkersbase.com/en).
-
-Created by [I2oman](https://github.com/I2oman).
+Powered by [Phonkersbase](https://www.phonkersbase.com/en). Created by [I2oman](https://github.com/I2oman).
